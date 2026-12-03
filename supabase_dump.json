@@ -1,0 +1,94 @@
+{
+  "profiles": [
+    {
+      "id": "43d1369d-a881-43f1-a74c-dc778ac80460",
+      "full_name": "Gate 01 Terminal Officer",
+      "email": "registrar@satyasetu.edu",
+      "role": "registrar",
+      "employee_code": "SSP-REG-001",
+      "department": "Campus Security & Registry",
+      "designation": "Gate Kiosk Superintendent",
+      "phone": "+91 98765 43211",
+      "avatar_url": null,
+      "is_active": true,
+      "created_at": "2026-10-15T11:44:06.736707+00:00",
+      "updated_at": "2026-10-15T11:44:06.112+00:00"
+    },
+    {
+      "id": "e9c6a5e3-f9a2-45f9-8463-7ecc290c3883",
+      "full_name": "Mrs. Sunita Sharma",
+      "email": "staff@satyasetu.edu",
+      "role": "staff",
+      "employee_code": "SSPS-4089",
+      "department": "Senior Secondary Science",
+      "designation": "PGT Physics",
+      "phone": "+91 98765 43212",
+      "avatar_url": null,
+      "is_active": true,
+      "created_at": "2026-10-15T11:44:08.325221+00:00",
+      "updated_at": "2026-10-15T11:44:07.648+00:00"
+    },
+    {
+      "id": "cf9bd929-8f43-4ef9-a5af-5234fcba4f5a",
+      "full_name": "Divyansh Kugasiya",
+      "email": "admin@satyasetu.edu",
+      "role": "admin",
+      "employee_code": "SSP-ADM-001",
+      "department": "Executive Administration",
+      "designation": "Principal & Director",
+      "phone": "+91 98765 43210",
+      "avatar_url": null,
+      "is_active": true,
+      "created_at": "2026-10-15T11:44:05.231357+00:00",
+      "updated_at": "2026-10-16T08:38:39.376927+00:00"
+    }
+  ],
+  "attendance": [
+    {
+      "id": "68bb121a-95cd-4bfd-ae01-db472d377327",
+      "staff_id": "e9c6a5e3-f9a2-45f9-8463-7ecc290c3883",
+      "date": "2026-10-15",
+      "check_in_time": "2026-10-15T11:47:26.953+00:00",
+      "check_out_time": null,
+      "status": "present",
+      "terminal_id": "GATE-01",
+      "verification": "biometric",
+      "confidence": 99.4,
+      "notes": "Morning shift gate transit",
+      "created_at": "2026-10-15T11:47:27.956921+00:00"
+    }
+  ],
+  "performance_reports": [],
+  "daily_planners": [
+    {
+      "id": "de388c40-ab96-4515-86f0-6641cfc05651",
+      "staff_id": "e9c6a5e3-f9a2-45f9-8463-7ecc290c3883",
+      "date": "2026-10-15",
+      "content": [
+        {
+          "class": "11-A",
+          "topic": "Electrostatics",
+          "subject": "Physics"
+        }
+      ],
+      "checklist": [
+        {
+          "done": true,
+          "task": "Period 1: Class 11-A Electrostatics"
+        },
+        {
+          "done": false,
+          "task": "Period 3: Laboratory Apparatus Setup"
+        },
+        {
+          "done": false,
+          "task": "Submit Lesson Planner for CBSE Audit"
+        }
+      ],
+      "submitted_at": "2026-10-15T11:47:45.173+00:00",
+      "created_at": "2026-10-15T11:47:45.74423+00:00",
+      "updated_at": "2026-10-15T11:47:45.74423+00:00"
+    }
+  ],
+  "leave_requests": []
+}

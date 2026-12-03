@@ -5,6 +5,7 @@
  * • TopBar for Mobile & Tablet (Responsive)
  * • Persistent BottomBar with 5 core tabs:
  *   [ Dashboard | Planner | Attendance | Reports | Profile ]
+ * • Direct integration with AI Face Recognition MarkAttendanceScreen
  */
 
 import React, { useState } from 'react';
@@ -35,16 +36,16 @@ export default function StaffPanelNavigator() {
 
   const tabs: TabItem[] = [
     { key: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-    { key: 'planner', label: 'Planner', Icon: CalendarCheck, badge: 1 },
+    { key: 'planner', label: 'Planner', Icon: CalendarCheck },
     { key: 'attendance', label: 'Attendance', Icon: Clock },
     { key: 'reports', label: 'Reports', Icon: Award },
     { key: 'profile', label: 'Profile', Icon: User },
   ];
 
   const tabletTabs = [
-    { key: 'dashboard', label: 'Faculty Overview' },
+    { key: 'dashboard', label: 'Dashboard' },
     { key: 'planner', label: 'Daily Planner' },
-    { key: 'attendance', label: 'Attendance Ledger' },
+    { key: 'attendance', label: 'Attendance' },
     { key: 'reports', label: 'Appraisal Dossier' },
     { key: 'profile', label: 'Faculty ID' },
   ];
@@ -52,7 +53,11 @@ export default function StaffPanelNavigator() {
   const renderActiveScreen = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <StaffDashboard onNavigateTab={(t) => setActiveTab(t as StaffTab)} />;
+        return (
+          <StaffDashboard
+            onNavigateTab={(t) => setActiveTab(t as StaffTab)}
+          />
+        );
       case 'planner':
         return <StaffDailyPlanner />;
       case 'attendance':
@@ -66,10 +71,10 @@ export default function StaffPanelNavigator() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* ── Persistent TopBar (Mobile & Tablet) ──── */}
+      {/* ── Persistent TopBar ──── */}
       <TopBar
-        title="FACULTY ACADEMIC DESK"
-        roleBadge="STAFF"
+        title="Faculty Academic Desk"
+        roleBadge="FACULTY"
         activeTab={activeTab}
         onTabChange={(t) => setActiveTab(t as StaffTab)}
         tabletTabs={tabletTabs}
@@ -88,7 +93,6 @@ export default function StaffPanelNavigator() {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
   safe: {
     flex: 1,

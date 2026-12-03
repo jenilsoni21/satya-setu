@@ -1,11 +1,10 @@
 /**
- * StaffProfileScreen — Faculty Digital ID Card & Academic Credentials
+ * StaffProfileScreen — Faculty Digital ID & Academic Credentials
  *
- * Dedicated teacher module:
- * • Official Digital Faculty ID Card with school crest & barcode/QR mock
- * • Teacher credentials: CBSE Teacher ID, Blood Group, Emergency Contact, Date of Joining
- * • Gate Biometric Enrollment Status
- * • Account Security & Sign Out
+ * Modern minimalist digital faculty ID:
+ * • Official Digital Faculty ID Card with school crest
+ * • Academic credentials (CBSE ID, Department, Employee Code)
+ * • Gate Transit status & Contact information
  */
 
 import React from 'react';
@@ -14,200 +13,161 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Image,
 } from 'react-native';
 import {
   User,
   ShieldCheck,
-  Fingerprint,
   Mail,
   Phone,
   Building2,
   Calendar,
-  LogOut,
-  QrCode,
-  Lock,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
 import { useAuth } from '@/lib/AuthProvider';
+import { useResponsive } from '@/hooks/useResponsive';
+import ResponsiveContainer from '@/components/responsive/ResponsiveContainer';
 
 export default function StaffProfileScreen() {
-  const { profile, signOut } = useAuth();
+  const { profile } = useAuth();
+  const { isTabletOrDesktop } = useResponsive();
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* ── Subheader ──────────────────────── */}
-      <View style={styles.subHeader}>
-        <Text style={styles.sectionTitle}>Faculty Profile & ID Card</Text>
-        <Text style={styles.subText}>Institutional credentials, CBSE registration & security</Text>
-      </View>
-
-      {/* ── Digital ID Card ────────────────── */}
-      <View style={styles.idCard}>
-        {/* ID Card Top Header */}
-        <View style={styles.idCardHeader}>
-          <Image
-            source={require('../../../assets/images/logo.png')}
-            style={styles.idLogo}
-            resizeMode="contain"
-          />
-          <View style={{ flex: 1, paddingLeft: DT.spacing.sm }}>
-            <Text style={styles.idSchoolName}>SHREE SATYA PRAKASH SCHOOL</Text>
-            <Text style={styles.idSuiteName}>FACULTY IDENTITY CARD • 2024-25</Text>
-          </View>
-          <View style={styles.activePill}>
-            <Text style={styles.activePillText}>ACTIVE</Text>
-          </View>
-        </View>
-
-        {/* ID Card Body */}
-        <View style={styles.idCardBody}>
-          <View style={styles.avatarBox}>
-            <Text style={styles.avatarBoxText}>
-              {profile?.full_name?.charAt(0)?.toUpperCase() ?? 'R'}
-            </Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer maxWidth={960}>
+          {/* ── Subheader ──────────────────────── */}
+          <View style={styles.header}>
+            <Text style={styles.sectionTitle}>Faculty Profile</Text>
+            <Text style={styles.subText}>Digital identity card & academic credentials</Text>
           </View>
 
-          <View style={{ flex: 1, paddingLeft: DT.spacing.md }}>
-            <Text style={styles.idTeacherName}>{profile?.full_name ?? 'Rajvi Zinzuvadiya'}</Text>
-            <Text style={styles.idDesignation}>{profile?.designation ?? 'PGT Senior Physics'}</Text>
-            <Text style={styles.idDepartment}>{profile?.department ?? 'Senior Secondary Science'}</Text>
+          {/* Responsive Layout: 2 columns on tablet/desktop, 1 column on mobile */}
+          <View style={[styles.mainLayout, isTabletOrDesktop && styles.desktopLayout]}>
+            {/* Left Column: Digital ID Card */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              {/* ── Digital ID Card ────────────────── */}
+              <View style={styles.idCard}>
+                <View style={styles.idCardHeader}>
+                  <Image
+                    source={require('../../../assets/images/logo.png')}
+                    style={styles.idLogo}
+                    resizeMode="contain"
+                  />
+                  <View style={styles.idHeaderTitles}>
+                    <Text style={styles.idSchoolName}>SHREE SATYA PRAKASH SCHOOL</Text>
+                    <Text style={styles.idSuiteName}>FACULTY IDENTITY CARD • 2024–25</Text>
+                  </View>
+                  <View style={styles.activePill}>
+                    <Text style={styles.activePillText}>ACTIVE</Text>
+                  </View>
+                </View>
 
-            <View style={styles.empCodeBadge}>
-              <Text style={styles.empCodeLabel}>EMP CODE: </Text>
-              <Text style={styles.empCodeVal}>{profile?.employee_code ?? 'SSP-2018-042'}</Text>
+                <View style={styles.idCardBody}>
+                  <View style={styles.avatarBox}>
+                    <Text style={styles.avatarText}>
+                      {profile?.full_name?.charAt(0)?.toUpperCase() ?? 'R'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.idDetails}>
+                    <Text style={styles.idTeacherName}>{profile?.full_name ?? 'Rajvi Zinzuvadiya'}</Text>
+                    <Text style={styles.idDesignation}>{profile?.designation ?? 'PGT Senior Physics'}</Text>
+                    <Text style={styles.idDepartment}>{profile?.department ?? 'Senior Secondary Science'}</Text>
+
+                    <View style={styles.empCodeBadge}>
+                      <Text style={styles.empCodeVal}>{profile?.employee_code ?? 'SSP-2018-042'}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.idCardFooter}>
+                  <View style={styles.idFooterCell}>
+                    <Text style={styles.footerCellLabel}>CBSE ID</Text>
+                    <Text style={styles.footerCellVal}>#CBSE-40892</Text>
+                  </View>
+                  <View style={styles.idFooterCell}>
+                    <Text style={styles.footerCellLabel}>BLOOD GROUP</Text>
+                    <Text style={styles.footerCellVal}>O+ Positive</Text>
+                  </View>
+                  <View style={styles.idFooterCell}>
+                    <Text style={styles.footerCellLabel}>JOINED</Text>
+                    <Text style={styles.footerCellVal}>Jul 2019</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Right Column: Gate Clearance & Contact */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              {/* ── Gate Verification Status ───────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <ShieldCheck size={18} color={DT.color.primary} strokeWidth={2} />
+                  <Text style={styles.cardTitle}>Campus Gate Access</Text>
+                </View>
+
+                <View style={styles.statusRow}>
+                  <View style={styles.checkIconBox}>
+                    <ShieldCheck size={16} color={DT.color.success} strokeWidth={2.4} />
+                  </View>
+                  <View style={styles.statusInfo}>
+                    <Text style={styles.statusTitle}>Gate Terminal Clearance Active</Text>
+                    <Text style={styles.statusDesc}>Main Gate & Staff Vestibule Authorized</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* ── Contact Details ────────────────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <User size={18} color={DT.color.primary} strokeWidth={2} />
+                  <Text style={styles.cardTitle}>Institutional Contact</Text>
+                </View>
+
+                <View style={styles.contactItem}>
+                  <Mail size={16} color={DT.color.textMuted} />
+                  <Text style={styles.contactText}>{profile?.email ?? 'rajvi.physics@satyaprakash.edu'}</Text>
+                </View>
+                <View style={styles.contactItem}>
+                  <Phone size={16} color={DT.color.textMuted} />
+                  <Text style={styles.contactText}>{profile?.phone ?? '+91 98765 43210'}</Text>
+                </View>
+                <View style={styles.contactItem}>
+                  <Building2 size={16} color={DT.color.textMuted} />
+                  <Text style={styles.contactText}>Senior Secondary Science Wing • Staff Room 202</Text>
+                </View>
+              </View>
             </View>
           </View>
-        </View>
-
-        {/* ID Card Footer */}
-        <View style={styles.idCardFooter}>
-          <View style={styles.idFooterCell}>
-            <Text style={styles.footerCellLabel}>CBSE ID</Text>
-            <Text style={styles.footerCellVal}>#CBSE-40892</Text>
-          </View>
-          <View style={styles.idFooterCell}>
-            <Text style={styles.footerCellLabel}>BLOOD GROUP</Text>
-            <Text style={styles.footerCellVal}>O+ Positive</Text>
-          </View>
-          <View style={styles.idFooterCell}>
-            <Text style={styles.footerCellLabel}>JOINED</Text>
-            <Text style={styles.footerCellVal}>Jul 2019</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── Biometric & Gate Status ────────── */}
-      <View style={styles.infoCard}>
-        <View style={styles.infoCardHeader}>
-          <Fingerprint size={18} color={DT.color.primary} strokeWidth={2} />
-          <Text style={styles.infoCardTitle}>Gate Terminal Verification</Text>
-        </View>
-
-        <View style={styles.biometricRow}>
-          <View style={styles.checkCircle}>
-            <ShieldCheck size={16} color={DT.color.success} strokeWidth={2.2} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.biometricTitle}>Biometric Face Profile Active</Text>
-            <Text style={styles.biometricSub}>Enrolled on Gate 01 Kiosk • Match Confidence 99.4%</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── Contact Details ────────────────── */}
-      <View style={styles.infoCard}>
-        <View style={styles.infoCardHeader}>
-          <User size={18} color={DT.color.primary} strokeWidth={2} />
-          <Text style={styles.infoCardTitle}>Contact & Institutional Registry</Text>
-        </View>
-
-        <View style={styles.contactItem}>
-          <Mail size={16} color={DT.color.textMuted} />
-          <Text style={styles.contactText}>{profile?.email ?? 'staff@satyasetu.edu'}</Text>
-        </View>
-        <View style={styles.contactItem}>
-          <Phone size={16} color={DT.color.textMuted} />
-          <Text style={styles.contactText}>{profile?.phone ?? '+91 98765 43212'}</Text>
-        </View>
-        <View style={styles.contactItem}>
-          <Building2 size={16} color={DT.color.textMuted} />
-          <Text style={styles.contactText}>Senior Secondary Science Wing • Staff Room 202</Text>
-        </View>
-      </View>
-
-      {/* ── Sign Out ────────────────────────── */}
-      <TouchableOpacity style={styles.signOutBtn} onPress={signOut} activeOpacity={0.7}>
-        <LogOut size={16} color={DT.color.danger} strokeWidth={2} />
-        <Text style={styles.signOutText}>Sign Out Faculty Portal</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        </ResponsiveContainer>
+      </ScrollView>
+    </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DT.color.background },
-  content: { padding: DT.spacing.md, paddingBottom: 32 },
-
-  subHeader: { marginBottom: DT.spacing.md },
-  sectionTitle: { ...DT.font.h1, color: DT.color.textPrimary },
-  subText: { ...DT.font.bodySm, color: DT.color.textSecondary, marginTop: 2 },
-
-  // ID Card
-  idCard: {
-    backgroundColor: DT.color.surface,
-    borderRadius: DT.radius.xl,
+  container: {
+    flex: 1,
+    backgroundColor: DT.color.background,
+  },
+  content: {
     padding: DT.spacing.md,
-    borderWidth: 2,
-    borderColor: DT.color.primaryBorder,
+    paddingBottom: 40,
+  },
+  header: {
     marginBottom: DT.spacing.md,
-    ...DT.shadow.raised,
   },
-  idCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: DT.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: DT.color.borderLight,
+  sectionTitle: {
+    ...DT.font.h2,
+    color: DT.color.textPrimary,
   },
-  idLogo: { width: 36, height: 36 },
-  idSchoolName: { ...DT.font.labelSm, color: DT.color.primary, fontWeight: '800', letterSpacing: 0.5 },
-  idSuiteName: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 9 },
-  activePill: { backgroundColor: DT.color.successBg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: DT.radius.xs },
-  activePillText: { ...DT.font.labelSm, color: DT.color.success, fontWeight: '700', fontSize: 9 },
-
-  idCardBody: { flexDirection: 'row', alignItems: 'center', paddingVertical: DT.spacing.md },
-  avatarBox: {
-    width: 68,
-    height: 80,
-    borderRadius: DT.radius.md,
-    backgroundColor: DT.color.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
+  subText: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    marginTop: 1,
   },
-  avatarBoxText: { ...DT.font.h1, color: '#FFFFFF', fontWeight: '800' },
-  idTeacherName: { ...DT.font.h3, color: DT.color.textPrimary },
-  idDesignation: { ...DT.font.labelSm, color: DT.color.primary, fontWeight: '700', marginTop: 2 },
-  idDepartment: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 11, marginTop: 1 },
-  empCodeBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: DT.color.surfaceDim, paddingHorizontal: 6, paddingVertical: 2, borderRadius: DT.radius.xs, alignSelf: 'flex-start', marginTop: 6 },
-  empCodeLabel: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10 },
-  empCodeVal: { ...DT.font.labelSm, color: DT.color.textPrimary, fontWeight: '800', fontSize: 10 },
-
-  idCardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: DT.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: DT.color.borderLight,
-  },
-  idFooterCell: {},
-  footerCellLabel: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 9 },
-  footerCellVal: { ...DT.font.labelSm, color: DT.color.textPrimary, fontWeight: '700', fontSize: 11, marginTop: 1 },
-
-  // Info Cards
-  infoCard: {
+  idCard: {
     backgroundColor: DT.color.surface,
     borderRadius: DT.radius.xl,
     padding: DT.spacing.md,
@@ -216,28 +176,186 @@ const styles = StyleSheet.create({
     marginBottom: DT.spacing.md,
     ...DT.shadow.sm,
   },
-  infoCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: DT.spacing.sm },
-  infoCardTitle: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700' },
-  biometricRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  checkCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: DT.color.successBg, justifyContent: 'center', alignItems: 'center' },
-  biometricTitle: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700' },
-  biometricSub: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 11 },
-
-  contactItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  contactText: { ...DT.font.bodyMd, color: DT.color.textPrimary },
-
-  signOutBtn: {
+  mainLayout: {
+    gap: DT.spacing.md,
+  },
+  desktopLayout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  column: {
+    width: '100%',
+  },
+  desktopColumn: {
+    flex: 1,
+  },
+  idCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: DT.color.surface,
-    paddingVertical: 14,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.25)',
-    marginTop: DT.spacing.xs,
-    marginBottom: DT.spacing.xl,
+    paddingBottom: DT.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: DT.color.borderLight,
+    gap: 10,
   },
-  signOutText: { ...DT.font.labelMd, color: DT.color.danger, fontWeight: '700' },
+  idLogo: {
+    width: 36,
+    height: 36,
+  },
+  idHeaderTitles: {
+    flex: 1,
+  },
+  idSchoolName: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: DT.color.primary,
+    letterSpacing: 0.8,
+  },
+  idSuiteName: {
+    fontSize: 9,
+    color: DT.color.textMuted,
+    marginTop: 1,
+  },
+  activePill: {
+    backgroundColor: DT.color.successBg,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: DT.radius.xs,
+  },
+  activePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: DT.color.success,
+  },
+  idCardBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: DT.spacing.md,
+    gap: 12,
+  },
+  avatarBox: {
+    width: 58,
+    height: 58,
+    borderRadius: 12,
+    backgroundColor: DT.color.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    ...DT.font.h1,
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  idDetails: {
+    flex: 1,
+  },
+  idTeacherName: {
+    ...DT.font.h3,
+    color: DT.color.textPrimary,
+  },
+  idDesignation: {
+    ...DT.font.bodySm,
+    color: DT.color.primary,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  idDepartment: {
+    ...DT.font.labelSm,
+    color: DT.color.textSecondary,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  empCodeBadge: {
+    backgroundColor: DT.color.surfaceDim,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: DT.radius.xs,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  empCodeVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DT.color.textPrimary,
+  },
+  idCardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: DT.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: DT.color.borderLight,
+  },
+  idFooterCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  footerCellLabel: {
+    fontSize: 9,
+    color: DT.color.textMuted,
+    fontWeight: '600',
+  },
+  footerCellVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DT.color.textPrimary,
+    marginTop: 2,
+  },
+  card: {
+    backgroundColor: DT.color.surface,
+    borderRadius: DT.radius.lg,
+    padding: DT.spacing.md,
+    borderWidth: 1,
+    borderColor: DT.color.borderLight,
+    marginBottom: DT.spacing.md,
+    ...DT.shadow.sm,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: DT.spacing.md,
+    paddingBottom: DT.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: DT.color.borderLight,
+  },
+  cardTitle: {
+    ...DT.font.h4,
+    color: DT.color.textPrimary,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  checkIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: DT.color.successBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statusInfo: {
+    flex: 1,
+  },
+  statusTitle: {
+    ...DT.font.labelMd,
+    color: DT.color.textPrimary,
+    fontWeight: '600',
+  },
+  statusDesc: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    fontSize: 12,
+    marginTop: 1,
+  },
+  contactItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  contactText: {
+    ...DT.font.bodySm,
+    color: DT.color.textPrimary,
+  },
 });

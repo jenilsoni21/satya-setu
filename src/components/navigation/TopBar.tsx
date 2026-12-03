@@ -1,12 +1,11 @@
 /**
- * TopBar — Responsive Institutional Header for Mobile & Tablet
+ * TopBar — Responsive Institutional Header for Mobile, Tablet & Desktop
  *
- * Automatically adapts:
- * • Mobile (< 768px): Compact header with School Crest logo, School name,
- *   Role badge, notification indicator, and sign-out/profile action.
- * • Tablet (>= 768px): Wide institutional banner with School Crest,
- *   Full school address, active suite label, inline status telemetry,
- *   and quick administrative controls.
+ * Modern minimalist navigation bar:
+ * • School branding with clean hierarchy
+ * • Tablet & Desktop inline tab selector
+ * • User profile name & quick sign-out action
+ * • Max-width bounded on desktop screens
  */
 
 import React from 'react';
@@ -16,17 +15,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  useWindowDimensions,
 } from 'react-native';
-import {
-  Bell,
-  LogOut,
-  Shield,
-  Radio,
-  Lock,
-} from 'lucide-react-native';
+import { LogOut, User as UserIcon } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
-import { useAuth, UserRole } from '@/lib/AuthProvider';
+import { useAuth } from '@/lib/AuthProvider';
+import { useResponsive } from '@/hooks/useResponsive';
 
 interface TopBarProps {
   title?: string;
@@ -45,312 +38,296 @@ export default function TopBar({
   tabletTabs,
   isDarkTheme = false,
 }: TopBarProps) {
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 768;
+  const { isSmallMobile, isMobile, isTablet, isDesktop, isTabletOrDesktop, maxContentWidth, screenPadding } = useResponsive();
   const { profile, role, signOut } = useAuth();
 
   const getRoleLabel = () => {
     if (roleBadge) return roleBadge;
     switch (role) {
       case 'admin':
-        return 'EXECUTIVE ADMIN';
+        return 'Admin';
       case 'registrar':
-        return 'GATE 01 KIOSK';
+        return 'Gate Kiosk';
       case 'staff':
       default:
-        return 'FACULTY PORTAL';
+        return 'Faculty';
     }
   };
 
-  const themeStyles = isDarkTheme ? darkStyles : lightStyles;
+  const theme = isDarkTheme ? darkTheme : lightTheme;
+  const userDisplayName = profile?.full_name?.split(' ')[0] ?? '';
 
   return (
-    <View style={[styles.container, themeStyles.container]}>
-      {/* ── Left: School Brand & Crest ──────────────── */}
-      <View style={styles.brandContainer}>
-        <Image
-          source={require('../../../assets/images/logo.png')}
-          style={isTablet ? styles.logoTablet : styles.logoMobile}
-          resizeMode="contain"
-        />
-        <View style={styles.brandTextGroup}>
-          <Text style={[styles.schoolTitle, themeStyles.schoolTitle]} numberOfLines={1} ellipsizeMode="tail">
-            {isTablet ? 'SHREE SATYAPRAKASH SCHOOL, RAJKOT' : 'SHREE SATYA PRAKASH'}
-          </Text>
-          <View style={styles.subRow}>
-            <Text style={[styles.suiteSubtitle, themeStyles.suiteSubtitle]} numberOfLines={1} ellipsizeMode="tail">
-              {title ?? (isTablet ? 'SATYA SETU ACADEMIC GOVERNANCE' : 'SATYA SETU')}
+    <View style={[styles.outerWrapper, theme.container]}>
+      <View
+        style={[
+          styles.container,
+          {
+            maxWidth: maxContentWidth,
+            paddingHorizontal: screenPadding,
+          },
+        ]}
+      >
+        {/* ── Left: School Brand & Crest ──────────────── */}
+        <View style={styles.brandContainer}>
+          <Image
+            source={require('../../../assets/images/logo.png')}
+            style={[styles.logo, isSmallMobile && styles.logoSmall]}
+            resizeMode="contain"
+          />
+          <View style={styles.brandTextGroup}>
+            <Text style={[styles.schoolTitle, theme.textPrimary]} numberOfLines={1}>
+              {isTabletOrDesktop ? 'Shree Satya Prakash School' : 'Satya Setu'}
             </Text>
-            <View style={[styles.roleBadge, themeStyles.roleBadge]}>
-              <Text style={[styles.roleBadgeText, themeStyles.roleBadgeText]} numberOfLines={1}>
-                {getRoleLabel()}
+            <View style={styles.subRow}>
+              <Text style={[styles.suiteSubtitle, theme.textSecondary]} numberOfLines={1}>
+                {title ?? (isTabletOrDesktop ? 'Satya Setu Portal' : '')}
               </Text>
+              <View style={[styles.roleBadge, theme.badgeBg]}>
+                <Text style={[styles.roleBadgeText, theme.badgeText]}>
+                  {getRoleLabel()}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
-      </View>
 
-      {/* ── Center: Tablet Inline Navigation Tabs (if on Tablet) ── */}
-      {isTablet && tabletTabs && onTabChange && (
-        <View style={[styles.tabletNavPills, themeStyles.tabletNavPills]}>
-          {tabletTabs.map((t) => {
-            const isActive = activeTab === t.key;
-            return (
-              <TouchableOpacity
-                key={t.key}
-                style={[styles.tabletNavPill, isActive && themeStyles.tabletNavPillActive]}
-                onPress={() => onTabChange(t.key)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.tabletNavPillText,
-                    isActive ? themeStyles.tabletNavPillTextActive : themeStyles.tabletNavPillTextInactive,
-                  ]}
-                  numberOfLines={1}
+        {/* ── Center: Tablet & Desktop Inline Navigation Tabs ───── */}
+        {isTabletOrDesktop && tabletTabs && onTabChange && (
+          <View style={[styles.tabletNavPills, theme.tabPillsBg]}>
+            {tabletTabs.map((t) => {
+              const isActive = activeTab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  style={[styles.tabletNavPill, isActive && theme.tabPillActive]}
+                  onPress={() => onTabChange(t.key)}
+                  activeOpacity={0.7}
                 >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
+                  <Text
+                    style={[
+                      styles.tabletNavPillText,
+                      isActive ? theme.tabPillTextActive : theme.tabPillTextInactive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {t.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
-      {/* ── Right: Telemetry & Actions ─────────────── */}
-      <View style={styles.rightActions}>
-        {/* Notifications Button */}
-        <TouchableOpacity
-          style={[styles.iconButton, themeStyles.iconButton]}
-          activeOpacity={0.7}
-        >
-          <Bell
-            size={18}
-            color={isDarkTheme ? '#CBD5E1' : DT.color.textSecondary}
-            strokeWidth={2}
-          />
-          <View style={styles.unreadDot} />
-        </TouchableOpacity>
-
-        {/* Sign Out / User Menu Button */}
-        <TouchableOpacity
-          style={[styles.signOutButton, themeStyles.signOutButton]}
-          onPress={signOut}
-          activeOpacity={0.7}
-        >
-          <LogOut size={16} color={DT.color.danger} strokeWidth={2} />
-          {isTablet && (
-            <Text style={[styles.signOutLabel, themeStyles.signOutLabel]} numberOfLines={1}>
-              Sign Out ({profile?.full_name?.split(' ')[0] ?? 'User'})
-            </Text>
+        {/* ── Right: User Profile & Sign Out ──────────── */}
+        <View style={styles.rightActions}>
+          {isTabletOrDesktop && userDisplayName && (
+            <View style={[styles.userChip, theme.userChipBg]}>
+              <UserIcon size={13} color={isDarkTheme ? DT.color.accent : DT.color.primary} />
+              <Text style={[styles.userChipText, theme.textPrimary]} numberOfLines={1}>
+                {userDisplayName}
+              </Text>
+            </View>
           )}
-        </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.signOutButton, theme.signOutBtn]}
+            onPress={signOut}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <LogOut size={15} color={DT.color.danger} strokeWidth={2} />
+            <Text style={styles.signOutLabel}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
+  outerWrapper: {
+    width: '100%',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    zIndex: 50,
+  },
   container: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: DT.spacing.md,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    zIndex: 50,
-    marginBottom: 0,
+    paddingVertical: 10,
   },
   brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    minWidth: 0,
+    gap: DT.spacing.sm,
     flexShrink: 1,
   },
-  logoMobile: {
+  logo: {
     width: 38,
     height: 38,
-    flexShrink: 0,
   },
-  logoTablet: {
-    width: 48,
-    height: 48,
-    flexShrink: 0,
+  logoSmall: {
+    width: 32,
+    height: 32,
   },
   brandTextGroup: {
-    flex: 1,
-    minWidth: 0,
-    flexShrink: 1,
+    justifyContent: 'center',
   },
   schoolTitle: {
-    fontSize: 12,
+    ...DT.font.labelLg,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    fontSize: 14,
+    letterSpacing: 0.2,
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 2,
-    flexWrap: 'nowrap',
-    minWidth: 0,
+    marginTop: 1,
   },
   suiteSubtitle: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    flexShrink: 1,
+    ...DT.font.labelSm,
+    fontSize: 11,
   },
   roleBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1,
-    borderRadius: DT.radius.xs,
-    flexShrink: 0,
+    borderRadius: DT.radius.full,
   },
   roleBadgeText: {
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
-
-  // Tablet navigation pills
   tabletNavPills: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: DT.radius.md,
     padding: 3,
-    marginHorizontal: DT.spacing.md,
+    borderRadius: DT.radius.full,
+    gap: 2,
   },
   tabletNavPill: {
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: DT.radius.sm,
+    borderRadius: DT.radius.full,
   },
   tabletNavPillText: {
+    ...DT.font.labelMd,
     fontSize: 12,
-    fontWeight: '600',
   },
-
-  // Right actions
   rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexShrink: 0,
+    gap: DT.spacing.sm,
   },
-  iconButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    justifyContent: 'center',
+  userChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    position: 'relative',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: DT.radius.full,
   },
-  unreadDot: {
-    position: 'absolute',
-    top: 6,
-    right: 7,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: DT.color.danger,
+  userChipText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
+    gap: 5,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: DT.radius.md,
   },
   signOutLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    ...DT.font.labelSm,
     color: DT.color.danger,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });
 
-// Light Theme Styles (Admin & Staff)
-const lightStyles = StyleSheet.create({
+const lightTheme = StyleSheet.create({
   container: {
     backgroundColor: DT.color.surface,
     borderBottomColor: DT.color.borderLight,
   },
-  schoolTitle: {
+  textPrimary: {
     color: DT.color.textPrimary,
   },
-  suiteSubtitle: {
+  textSecondary: {
     color: DT.color.textSecondary,
   },
-  roleBadge: {
+  badgeBg: {
     backgroundColor: DT.color.primaryLight,
   },
-  roleBadgeText: {
+  badgeText: {
     color: DT.color.primary,
   },
-  tabletNavPills: {
-    backgroundColor: DT.color.surfaceDim,
+  tabPillsBg: {
+    backgroundColor: DT.color.background,
+    borderWidth: 1,
+    borderColor: DT.color.borderLight,
   },
-  tabletNavPillActive: {
+  tabPillActive: {
     backgroundColor: DT.color.primary,
+    ...DT.shadow.sm,
   },
-  tabletNavPillTextActive: {
+  tabPillTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
   },
-  tabletNavPillTextInactive: {
+  tabPillTextInactive: {
     color: DT.color.textSecondary,
+    fontWeight: '500',
   },
-  iconButton: {
-    backgroundColor: DT.color.surfaceDim,
+  userChipBg: {
+    backgroundColor: DT.color.primaryLight,
   },
-  signOutButton: {
-    backgroundColor: 'rgba(220, 38, 38, 0.08)',
-  },
-  signOutLabel: {
-    color: DT.color.danger,
+  signOutBtn: {
+    backgroundColor: DT.color.dangerBg,
   },
 });
 
-// Dark Theme Styles (Registrar Gate Kiosk)
-const darkStyles = StyleSheet.create({
+const darkTheme = StyleSheet.create({
   container: {
     backgroundColor: '#0F172A',
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: '#1E293B',
   },
-  schoolTitle: {
+  textPrimary: {
     color: '#FFFFFF',
   },
-  suiteSubtitle: {
+  textSecondary: {
     color: '#94A3B8',
   },
-  roleBadge: {
-    backgroundColor: 'rgba(100, 255, 218, 0.15)',
+  badgeBg: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
   },
-  roleBadgeText: {
+  badgeText: {
     color: DT.color.accent,
   },
-  tabletNavPills: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  tabPillsBg: {
+    backgroundColor: '#1E293B',
   },
-  tabletNavPillActive: {
+  tabPillActive: {
     backgroundColor: DT.color.accent,
   },
-  tabletNavPillTextActive: {
-    color: '#0B132B',
+  tabPillTextActive: {
+    color: '#0F172A',
+    fontWeight: '700',
   },
-  tabletNavPillTextInactive: {
+  tabPillTextInactive: {
     color: '#94A3B8',
+    fontWeight: '500',
   },
-  iconButton: {
+  userChipBg: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  signOutButton: {
+  signOutBtn: {
     backgroundColor: 'rgba(220, 38, 38, 0.15)',
-  },
-  signOutLabel: {
-    color: '#F87171',
   },
 });

@@ -1,14 +1,14 @@
 /**
  * RegistrarStaffRosterScreen — Real-Time Faculty Campus Roster
  *
- * Dedicated gate registrar module:
- * • Campus head count progress (118 Checked-In / 150 Total Cadre)
+ * Modern minimalist gate roster:
+ * • Campus head count summary (118 Checked-In / 150 Total Cadre)
  * • Instant search bar (Staff name, Employee code)
- * • Filter tabs: Checked-In (118) | Pending (26) | Exceptions (6)
+ * • Filter tabs: All, Checked-In, Pending, Exceptions
  * • Manual gate override check-in action
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -18,15 +18,18 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import {
-  Users,
   Search,
   CheckCircle2,
   Clock,
   AlertCircle,
-  ShieldCheck,
   Check,
+  X,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
+import { useResponsive } from '@/hooks/useResponsive';
+import ResponsiveContainer from '@/components/responsive/ResponsiveContainer';
+import ResponsiveGrid from '@/components/responsive/ResponsiveGrid';
+import { supabase } from '@/lib/supabaseClient';
 
 interface RosterMember {
   id: string;
@@ -43,21 +46,83 @@ const SAMPLE_ROSTER: RosterMember[] = [
   { id: 'r2', name: 'Janvi Vadoliya', role: 'TGT English', code: 'SSP-2015-018', dept: 'Middle Wing', status: 'checked_in', checkInTime: '07:38 AM' },
   { id: 'r3', name: 'Pramod Trivedi', role: 'PGT Mathematics', code: 'SSP-2020-089', dept: 'Mathematics', status: 'exception', checkInTime: '08:34 AM (Late)' },
   { id: 'r4', name: 'Prinsi Moliya', role: 'PRT Hindi', code: 'SSP-2022-114', dept: 'Primary Wing', status: 'checked_in', checkInTime: '08:05 AM' },
+  { id: 'r5', name: 'Alok Nath Mukherjee', role: 'PGT Chemistry', code: 'SSP-2017-033', dept: 'Senior Science', status: 'checked_in', checkInTime: '07:50 AM' },
+  { id: 'r6', name: 'Anjali Deshmukh', role: 'PRT Hindi', code: 'SSP-2023-145', dept: 'Primary Wing', status: 'pending' },
 ];
 
 export default function RegistrarStaffRosterScreen() {
+  const { isTabletOrDesktop } = useResponsive();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'checked_in' | 'pending' | 'exception'>('all');
   const [overriddenList, setOverriddenList] = useState<string[]>([]);
+  const [roster, setRoster] = useState<RosterMember[]>(SAMPLE_ROSTER);
 
-  const handleManualCheckIn = (id: string) => {
-    setOverriddenList((prev) => [...prev, id]);
+  const loadRoster = async () => {
+    try {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const { data: profiles } = await supabase.from('profiles').select('*').order('full_name', { ascending: true });
+      const { data: punches } = await supabase.from('attendance').select('*').eq('date', todayStr);
+
+      if (profiles && profiles.length > 0) {
+        const mapped: RosterMember[] = profiles.map((p: any) => {
+          const punch = punches?.find((a: any) => a.staff_id === p.id);
+          let status: 'checked_in' | 'pending' | 'exception' = 'pending';
+          let checkInTime = undefined;
+
+          if (punch) {
+            const dt = punch.check_in_time ? new Date(punch.check_in_time) : new Date();
+            const timeStr = dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+            if (punch.status === 'half_day' || (dt.getHours() === 8 && dt.getMinutes() > 20) || dt.getHours() > 8) {
+              status = 'exception';
+              checkInTime = `${timeStr} (Late)`;
+            } else {
+              status = 'checked_in';
+              checkInTime = timeStr;
+            }
+          }
+
+          return {
+            id: p.id,
+            name: p.full_name,
+            role: p.designation || 'Faculty Member',
+            code: p.employee_code,
+            dept: p.department || 'Academics',
+            status,
+            checkInTime,
+          };
+        });
+        setRoster(mapped);
+      }
+    } catch (e) {
+      console.log('Error loading dynamic roster:', e);
+    }
   };
 
-  const filtered = SAMPLE_ROSTER.filter((m) => {
+  useEffect(() => {
+    loadRoster();
+  }, []);
+
+  const handleManualCheckIn = async (id: string) => {
+    setOverriddenList((prev) => [...prev, id]);
+    try {
+      await supabase.from('attendance').insert({
+        staff_id: id,
+        terminal_id: 'Gate 01 (Registrar Override)',
+        verification: 'manual',
+        confidence: 100.0,
+        notes: 'Manual gate override check-in by Registrar',
+      });
+      loadRoster();
+    } catch (e) {
+      console.log('Error recording manual check-in:', e);
+    }
+  };
+
+  const filtered = roster.filter((m) => {
     const matchesSearch =
       m.name.toLowerCase().includes(search.toLowerCase()) ||
-      m.code.toLowerCase().includes(search.toLowerCase());
+      m.code.toLowerCase().includes(search.toLowerCase()) ||
+      m.dept.toLowerCase().includes(search.toLowerCase());
     if (!matchesSearch) return false;
 
     if (filter === 'all') return true;
@@ -68,181 +133,328 @@ export default function RegistrarStaffRosterScreen() {
   });
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* ── Subheader ──────────────────────── */}
-      <View style={styles.subHeader}>
-        <View style={styles.titleRow}>
-          <Text style={styles.sectionTitle}>Daily Faculty Roster</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>118 / 150 On Campus</Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer maxWidth={960}>
+          {/* ── Subheader ──────────────────────── */}
+          <View style={styles.header}>
+            <Text style={styles.sectionTitle}>Daily Headcount Roster</Text>
+            <Text style={styles.subText}>118 / 150 Faculty & Staff on Campus</Text>
           </View>
-        </View>
-        <Text style={styles.subText}>Real-time campus head count, pending faculty & manual transit overrides</Text>
-      </View>
 
-      {/* ── Headcount Progress Bar ──────────── */}
-      <View style={styles.progressCard}>
-        <View style={styles.progressTop}>
-          <Text style={styles.progressLabel}>CAMPUS CAPACITY PROGRESS</Text>
-          <Text style={styles.progressPercent}>78.6%</Text>
-        </View>
-        <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: '78.6%' }]} />
-        </View>
-        <View style={styles.legendRow}>
-          <Text style={styles.legendText}>• 118 Present</Text>
-          <Text style={[styles.legendText, { color: DT.color.warning }]}>• 6 Exceptions</Text>
-          <Text style={[styles.legendText, { color: '#F87171' }]}>• 26 Pending Arrivals</Text>
-        </View>
-      </View>
+          {/* ── Search Input ────────────────────── */}
+          <View style={styles.searchWrapper}>
+            <Search size={16} color="#8892B0" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by faculty name or code..."
+              placeholderTextColor="#64748B"
+              value={search}
+              onChangeText={setSearch}
+            />
+            {search ? (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <X size={16} color="#8892B0" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
-      {/* ── Search Input ────────────────────── */}
-      <View style={styles.searchWrapper}>
-        <Search size={16} color="#8892B0" />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search roster by faculty name or employee code..."
-          placeholderTextColor="#64748B"
-          value={search}
-          onChangeText={setSearch}
-        />
-      </View>
-
-      {/* ── Filter Tabs ─────────────────────── */}
-      <View style={styles.filterTabsRow}>
-        {[
-          { key: 'all', label: 'All Roster' },
-          { key: 'checked_in', label: 'Checked-In (118)' },
-          { key: 'pending', label: 'Pending (26)' },
-          { key: 'exception', label: 'Exceptions (6)' },
-        ].map((ft) => (
-          <TouchableOpacity
-            key={ft.key}
-            style={[styles.filterTab, filter === ft.key && styles.filterTabActive]}
-            onPress={() => setFilter(ft.key as any)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterTabText, filter === ft.key && styles.filterTabTextActive]}>
-              {ft.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* ── Roster List ─────────────────────── */}
-      <View style={styles.rosterList}>
-        {filtered.map((m) => {
-          const isOverridden = overriddenList.includes(m.id);
-          const isCheckedIn = isOverridden || m.status === 'checked_in';
-          const isException = !isOverridden && m.status === 'exception';
-
-          return (
-            <View key={m.id} style={styles.rosterCard}>
-              <View style={{ flex: 1, paddingRight: DT.spacing.sm }}>
-                <View style={styles.nameRow}>
-                  <Text style={styles.rosterName}>{m.name}</Text>
-                  <View style={styles.codePill}>
-                    <Text style={styles.codeText}>{m.code}</Text>
-                  </View>
-                </View>
-                <Text style={styles.rosterSub}>{m.role} • {m.dept}</Text>
-                {isCheckedIn ? (
-                  <Text style={styles.checkInTimeText}>
-                    Check-in: {isOverridden ? 'Manual Override (Just now)' : m.checkInTime}
+          {/* ── Filter Tabs ─────────────────────── */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {[
+              { key: 'all', label: 'All Roster' },
+              { key: 'checked_in', label: 'Checked-In' },
+              { key: 'pending', label: 'Pending' },
+              { key: 'exception', label: 'Late' },
+            ].map((ft) => {
+              const isActive = filter === ft.key;
+              return (
+                <TouchableOpacity
+                  key={ft.key}
+                  style={[styles.filterPill, isActive && styles.filterPillActive]}
+                  onPress={() => setFilter(ft.key as any)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>
+                    {ft.label}
                   </Text>
-                ) : (
-                  <Text style={styles.pendingText}>Pending arrival at gate</Text>
-                )}
-              </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
-              <View style={styles.actionColumn}>
-                {isCheckedIn ? (
-                  <View style={styles.verifiedBadge}>
-                    <CheckCircle2 size={13} color="#64FFDA" />
-                    <Text style={styles.verifiedText}>Checked-In</Text>
+          {/* ── Roster List / Grid ─────────────────────── */}
+          {isTabletOrDesktop ? (
+            <ResponsiveGrid columns={2} gap={DT.spacing.sm}>
+              {filtered.map((m) => {
+                const isOverridden = overriddenList.includes(m.id);
+                const isCheckedIn = isOverridden || m.status === 'checked_in';
+                const isException = !isOverridden && m.status === 'exception';
+
+                return (
+                  <View key={m.id} style={styles.gridCard}>
+                    <View style={styles.rosterLeft}>
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>
+                          {m.name.replace('Dr. ', '').replace('Mrs. ', '').replace('Mr. ', '').replace('Ms. ', '').split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                        </Text>
+                      </View>
+
+                      <View style={styles.rosterInfo}>
+                        <Text style={styles.rosterName}>{m.name}</Text>
+                        <Text style={styles.rosterRole}>{m.role} • {m.code}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.rosterRight}>
+                      {isCheckedIn ? (
+                        <View style={styles.checkedInBadge}>
+                          <CheckCircle2 size={13} color="#64FFDA" strokeWidth={2.4} />
+                          <Text style={styles.checkedInBadgeText}>{isOverridden ? 'Manual' : m.checkInTime}</Text>
+                        </View>
+                      ) : isException ? (
+                        <View style={styles.exceptionBadge}>
+                          <Clock size={13} color={DT.color.warning} strokeWidth={2.4} />
+                          <Text style={styles.exceptionBadgeText}>Late</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.manualCheckInBtn}
+                          onPress={() => handleManualCheckIn(m.id)}
+                          activeOpacity={0.8}
+                        >
+                          <Check size={13} color="#0B132B" strokeWidth={2.5} />
+                          <Text style={styles.manualCheckInBtnText}>Check In</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.manualPunchBtn}
-                    onPress={() => handleManualCheckIn(m.id)}
-                    activeOpacity={0.7}
-                  >
-                    <Check size={12} color="#0B132B" strokeWidth={2.5} />
-                    <Text style={styles.manualPunchText}>Manual Punch</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+                );
+              })}
+            </ResponsiveGrid>
+          ) : (
+            <View style={styles.card}>
+              {filtered.map((m, idx) => {
+                const isOverridden = overriddenList.includes(m.id);
+                const isCheckedIn = isOverridden || m.status === 'checked_in';
+                const isException = !isOverridden && m.status === 'exception';
+
+                return (
+                  <View key={m.id} style={[styles.rosterRow, idx > 0 && styles.rowBorder]}>
+                    <View style={styles.rosterLeft}>
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>
+                          {m.name.replace('Dr. ', '').replace('Mrs. ', '').replace('Mr. ', '').replace('Ms. ', '').split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                        </Text>
+                      </View>
+
+                      <View style={styles.rosterInfo}>
+                        <Text style={styles.rosterName}>{m.name}</Text>
+                        <Text style={styles.rosterRole}>{m.role} • {m.code}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.rosterRight}>
+                      {isCheckedIn ? (
+                        <View style={styles.checkedInBadge}>
+                          <CheckCircle2 size={13} color="#64FFDA" strokeWidth={2.4} />
+                          <Text style={styles.checkedInBadgeText}>{isOverridden ? 'Manual' : m.checkInTime}</Text>
+                        </View>
+                      ) : isException ? (
+                        <View style={styles.exceptionBadge}>
+                          <Clock size={13} color={DT.color.warning} strokeWidth={2.4} />
+                          <Text style={styles.exceptionBadgeText}>Late</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.manualCheckInBtn}
+                          onPress={() => handleManualCheckIn(m.id)}
+                          activeOpacity={0.8}
+                        >
+                          <Check size={13} color="#0B132B" strokeWidth={2.5} />
+                          <Text style={styles.manualCheckInBtnText}>Check In</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-          );
-        })}
-      </View>
-    </ScrollView>
+          )}
+        </ResponsiveContainer>
+      </ScrollView>
+    </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B132B' },
-  content: { padding: DT.spacing.md, paddingBottom: 32 },
-
-  subHeader: { marginBottom: DT.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  sectionTitle: { ...DT.font.h1, color: '#FFFFFF' },
-  countBadge: { backgroundColor: 'rgba(100, 255, 218, 0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: DT.radius.full },
-  countBadgeText: { ...DT.font.labelSm, color: DT.color.accent, fontSize: 10, fontWeight: '700' },
-  subText: { ...DT.font.bodySm, color: '#8892B0', marginTop: 2 },
-
-  progressCard: { backgroundColor: '#112240', borderRadius: DT.radius.xl, padding: DT.spacing.md, marginBottom: DT.spacing.md },
-  progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progressLabel: { ...DT.font.labelSm, color: '#8892B0', fontSize: 10, letterSpacing: 0.8 },
-  progressPercent: { ...DT.font.labelMd, color: DT.color.accent, fontWeight: '800' },
-  progressBar: { height: 6, backgroundColor: '#1D3557', borderRadius: 3, overflow: 'hidden', marginVertical: 8 },
-  progressFill: { height: '100%', backgroundColor: DT.color.accent, borderRadius: 3 },
-  legendRow: { flexDirection: 'row', gap: 12 },
-  legendText: { ...DT.font.labelSm, color: '#64FFDA', fontSize: 10 },
-
+  container: {
+    flex: 1,
+    backgroundColor: '#07101d',
+  },
+  content: {
+    padding: DT.spacing.md,
+    paddingBottom: 40,
+  },
+  header: {
+    marginBottom: DT.spacing.md,
+  },
+  sectionTitle: {
+    ...DT.font.h2,
+    color: '#FFFFFF',
+  },
+  subText: {
+    ...DT.font.bodySm,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#112240',
-    paddingHorizontal: DT.spacing.md,
-    borderRadius: DT.radius.lg,
-    height: 44,
+    backgroundColor: '#0b1c30',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: DT.radius.lg,
+    paddingHorizontal: DT.spacing.md,
+    height: 42,
+    gap: 8,
     marginBottom: DT.spacing.sm,
   },
-  searchInput: { flex: 1, ...DT.font.bodySm, color: '#FFFFFF' },
-
-  filterTabsRow: { flexDirection: 'row', gap: 6, marginBottom: DT.spacing.md, flexWrap: 'wrap' },
-  filterTab: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: DT.radius.full, backgroundColor: 'rgba(255, 255, 255, 0.06)' },
-  filterTabActive: { backgroundColor: DT.color.accent },
-  filterTabText: { ...DT.font.labelSm, color: '#8892B0', fontSize: 10 },
-  filterTabTextActive: { color: '#0B132B', fontWeight: '800' },
-
-  rosterList: { gap: DT.spacing.sm },
-  rosterCard: {
+  searchInput: {
+    flex: 1,
+    ...DT.font.bodyMd,
+    color: '#FFFFFF',
+    paddingVertical: 0,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: DT.spacing.xs,
+    marginBottom: DT.spacing.md,
+  },
+  filterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: DT.radius.full,
+    backgroundColor: '#0b1c30',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  filterPillActive: {
+    backgroundColor: 'rgba(100, 255, 218, 0.15)',
+    borderColor: DT.color.accent,
+  },
+  filterPillText: {
+    ...DT.font.labelSm,
+    color: '#94A3B8',
+    fontSize: 11,
+  },
+  filterPillTextActive: {
+    color: DT.color.accent,
+    fontWeight: '700',
+  },
+  card: {
+    backgroundColor: '#0b1c30',
+    borderRadius: DT.radius.lg,
+    padding: DT.spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  gridCard: {
+    backgroundColor: '#0b1c30',
+    borderRadius: DT.radius.lg,
+    padding: DT.spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#112240',
-    padding: DT.spacing.md,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rosterName: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '700' },
-  codePill: { backgroundColor: '#1D3557', paddingHorizontal: 5, paddingVertical: 1, borderRadius: DT.radius.xs },
-  codeText: { ...DT.font.labelSm, color: '#8892B0', fontSize: 9 },
-  rosterSub: { ...DT.font.bodySm, color: '#8892B0', fontSize: 11, marginTop: 1 },
-  checkInTimeText: { ...DT.font.labelSm, color: '#64FFDA', fontSize: 10, marginTop: 3 },
-  pendingText: { ...DT.font.labelSm, color: '#64748B', fontSize: 10, marginTop: 3 },
-
-  actionColumn: { alignItems: 'flex-end' },
-  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(100, 255, 218, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: DT.radius.xs },
-  verifiedText: { ...DT.font.labelSm, color: '#64FFDA', fontSize: 10, fontWeight: '700' },
-  manualPunchBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: DT.color.accent, paddingHorizontal: 8, paddingVertical: 5, borderRadius: DT.radius.xs },
-  manualPunchText: { ...DT.font.labelSm, color: '#0B132B', fontSize: 10, fontWeight: '800' },
+  rosterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: DT.spacing.sm,
+  },
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  rosterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    ...DT.font.labelSm,
+    color: DT.color.accent,
+    fontWeight: '700',
+  },
+  rosterInfo: {
+    flex: 1,
+  },
+  rosterName: {
+    ...DT.font.labelMd,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  rosterRole: {
+    ...DT.font.bodySm,
+    color: '#8892B0',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  rosterRight: {
+    alignItems: 'flex-end',
+  },
+  checkedInBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(100, 255, 218, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: DT.radius.xs,
+  },
+  checkedInBadgeText: {
+    color: DT.color.accent,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  exceptionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: DT.radius.xs,
+  },
+  exceptionBadgeText: {
+    color: DT.color.warning,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  manualCheckInBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: DT.color.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: DT.radius.xs,
+  },
+  manualCheckInBtnText: {
+    color: '#0B132B',
+    fontSize: 11,
+    fontWeight: '800',
+  },
 });

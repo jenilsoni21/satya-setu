@@ -1,14 +1,14 @@
 /**
  * StaffMyAttendance — Personal Attendance Ledger & Leave Application
  *
- * Dedicated teacher module:
- * • Today's Check-in & Gate Transit details with biometric face match confidence
- * • Leave Balances: Casual (8/12), Medical (10/10), Earned/Duty Leave (2)
- * • Apply for Leave action modal (Leave type, date range, substitute teacher)
- * • 30-day chronological personal attendance log with status chips
+ * Modern minimalist teacher attendance interface:
+ * • Today's Check-in details & shift progress
+ * • Annual leave balances (Casual, Medical, Duty)
+ * • Quick "Apply Leave" modal
+ * • Personal attendance history ledger
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,283 +16,406 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Modal,
 } from 'react-native';
 import {
   Clock,
-  CalendarCheck,
   CalendarDays,
   CheckCircle2,
-  AlertCircle,
   Plus,
   X,
-  Send,
-  ShieldCheck,
-  Calendar,
+  Check,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
+import { useResponsive } from '@/hooks/useResponsive';
+import ResponsiveContainer from '@/components/responsive/ResponsiveContainer';
+import ResponsiveModal from '@/components/responsive/ResponsiveModal';
+import { useAuth } from '@/lib/AuthProvider';
+import { supabase } from '@/lib/supabaseClient';
 
 interface AttendanceLog {
   date: string;
   day: string;
   checkIn: string;
   checkOut: string;
-  status: 'present' | 'late' | 'leave' | 'holiday';
+  status: 'present' | 'late' | 'leave';
   hours: string;
-  terminal: string;
 }
 
 const SAMPLE_LOGS: AttendanceLog[] = [
-  { date: '15 Oct', day: 'Today', checkIn: '08:14 AM', checkOut: '—', status: 'present', hours: 'In progress', terminal: 'Gate 01' },
-  { date: '14 Oct', day: 'Wed', checkIn: '08:10 AM', checkOut: '02:35 PM', status: 'present', hours: '6h 25m', terminal: 'Gate 01' },
-  { date: '13 Oct', day: 'Tue', checkIn: '08:08 AM', checkOut: '02:40 PM', status: 'present', hours: '6h 32m', terminal: 'Gate 01' },
-  { date: '12 Oct', day: 'Mon', checkIn: '08:24 AM', checkOut: '02:30 PM', status: 'late', hours: '6h 06m', terminal: 'Gate 02' },
-  { date: '10 Oct', day: 'Sat', checkIn: '08:12 AM', checkOut: '01:00 PM', status: 'present', hours: '4h 48m', terminal: 'Gate 01' },
-  { date: '09 Oct', day: 'Fri', checkIn: 'Sanctioned', checkOut: '—', status: 'leave', hours: '0h', terminal: 'Casual' },
+  { date: '18 Nov', day: 'Wed', checkIn: '08:12 AM', checkOut: '03:45 PM', status: 'present', hours: '7h 33m' },
+  { date: '17 Nov', day: 'Tue', checkIn: '08:15 AM', checkOut: '03:50 PM', status: 'present', hours: '7h 35m' },
+  { date: '16 Nov', day: 'Mon', checkIn: '08:08 AM', checkOut: '03:40 PM', status: 'present', hours: '7h 32m' },
+  { date: '14 Nov', day: 'Sat', checkIn: '08:25 AM', checkOut: '01:30 PM', status: 'late', hours: '5h 05m' },
+  { date: '13 Nov', day: 'Fri', checkIn: '08:10 AM', checkOut: '03:45 PM', status: 'present', hours: '7h 35m' },
 ];
 
 export default function StaffMyAttendance() {
+  const { profile } = useAuth();
+  const { isTabletOrDesktop, isSmallMobile } = useResponsive();
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [leaveType, setLeaveType] = useState('Casual Leave');
   const [leaveReason, setLeaveReason] = useState('');
   const [submittedMessage, setSubmittedMessage] = useState(false);
+  const [logs, setLogs] = useState<AttendanceLog[]>(SAMPLE_LOGS);
 
-  const handleApplyLeave = () => {
+  const loadAttendance = async () => {
+    if (!profile?.id) return;
+    try {
+      const { data } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('staff_id', profile.id)
+        .order('date', { ascending: false });
+
+      if (data && data.length > 0) {
+        const mapped = data.map((d: any) => {
+          const dt = new Date(d.date);
+          const cin = d.check_in_time ? new Date(d.check_in_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—';
+          const cout = d.check_out_time ? new Date(d.check_out_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—';
+          return {
+            date: dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+            day: dt.toLocaleDateString('en-IN', { weekday: 'short' }),
+            checkIn: cin,
+            checkOut: cout,
+            status: (d.status === 'present' ? 'present' : (d.status === 'half_day' ? 'late' : 'leave')) as 'present' | 'late' | 'leave',
+            hours: d.check_out_time ? 'Completed' : 'In progress',
+          };
+        });
+        setLogs(mapped);
+      }
+    } catch (e) {
+      console.log('Error fetching attendance logs:', e);
+    }
+  };
+
+  useEffect(() => {
+    loadAttendance();
+  }, [profile]);
+
+  const handleApplyLeave = async () => {
     setSubmittedMessage(true);
+    if (profile?.id) {
+      try {
+        const todayStr = new Date().toISOString().split('T')[0];
+        await supabase.from('leave_requests').insert({
+          staff_id: profile.id,
+          leave_type: leaveType.toLowerCase().replace(' leave', '').trim(),
+          start_date: todayStr,
+          end_date: todayStr,
+          reason: leaveReason || 'Personal Leave',
+        });
+      } catch (err) {
+        console.log('Error persisting leave request:', err);
+      }
+    }
     setTimeout(() => {
       setSubmittedMessage(false);
       setShowLeaveModal(false);
       setLeaveReason('');
-    }, 1500);
+    }, 1200);
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* ── Subheader ──────────────────────── */}
-      <View style={styles.subHeader}>
-        <View style={styles.titleRow}>
-          <Text style={styles.sectionTitle}>My Attendance & Leaves</Text>
-          <TouchableOpacity
-            style={styles.applyLeaveBtn}
-            onPress={() => setShowLeaveModal(true)}
-            activeOpacity={0.7}
-          >
-            <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
-            <Text style={styles.applyLeaveBtnText}>Apply Leave</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.subText}>Personal gate punches, leave ledger & monthly duty logs</Text>
-      </View>
-
-      {/* ── Today's Check-in Hero Card ──────── */}
-      <View style={styles.todayCard}>
-        <View style={styles.todayCardTop}>
-          <View>
-            <Text style={styles.todayCardLabel}>TODAY'S ATTENDANCE STATUS</Text>
-            <View style={styles.statusPillRow}>
-              <View style={styles.statusPill}>
-                <CheckCircle2 size={14} color={DT.color.success} strokeWidth={2.4} />
-                <Text style={styles.statusPillText}>Verified Present</Text>
-              </View>
-              <Text style={styles.terminalTag}>Gate 01 Biometric • 99.4% Face Match</Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer>
+          {/* ── Subheader ──────────────────────── */}
+          <View style={[styles.headerRow, isSmallMobile && styles.headerRowColumn]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>My Attendance</Text>
+              <Text style={styles.subText}>Personal attendance records & leave balance</Text>
             </View>
-          </View>
-        </View>
 
-        <View style={styles.punchTimesGrid}>
-          <View style={styles.punchTimeCell}>
-            <Text style={styles.punchTimeLabel}>Check-In Time</Text>
-            <Text style={styles.punchTimeValue}>08:14 AM</Text>
-            <Text style={styles.punchTimeSub}>On-Time (Grace 15m)</Text>
-          </View>
-          <View style={styles.punchTimeCell}>
-            <Text style={styles.punchTimeLabel}>Check-Out Time</Text>
-            <Text style={styles.punchTimeValue}>—</Text>
-            <Text style={styles.punchTimeSub}>Shift ends 02:30 PM</Text>
-          </View>
-          <View style={styles.punchTimeCell}>
-            <Text style={styles.punchTimeLabel}>Shift Duration</Text>
-            <Text style={styles.punchTimeValue}>6h 30m</Text>
-            <Text style={styles.punchTimeSub}>Standard Shift</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── Leave Balances ──────────────────── */}
-      <View style={styles.sectionHeader}>
-        <CalendarDays size={16} color={DT.color.primary} strokeWidth={2} />
-        <Text style={styles.sectionHeaderText}>Annual Sanctioned Leave Balance</Text>
-      </View>
-
-      <View style={styles.leaveBalanceGrid}>
-        <View style={styles.leaveBalanceCard}>
-          <Text style={styles.leaveBalanceLabel}>Casual Leave (CL)</Text>
-          <Text style={[styles.leaveBalanceBig, { color: DT.color.primary }]}>8<Text style={styles.leaveBalanceMax}> / 12</Text></Text>
-          <Text style={styles.leaveBalanceSub}>4 Days Availed</Text>
-        </View>
-        <View style={styles.leaveBalanceCard}>
-          <Text style={styles.leaveBalanceLabel}>Medical Leave (ML)</Text>
-          <Text style={[styles.leaveBalanceBig, { color: DT.color.info }]}>10<Text style={styles.leaveBalanceMax}> / 10</Text></Text>
-          <Text style={styles.leaveBalanceSub}>Full Balance</Text>
-        </View>
-        <View style={styles.leaveBalanceCard}>
-          <Text style={styles.leaveBalanceLabel}>Duty / Exam Leave</Text>
-          <Text style={[styles.leaveBalanceBig, { color: DT.color.accentDark }]}>2</Text>
-          <Text style={styles.leaveBalanceSub}>CBSE Invigilation</Text>
-        </View>
-      </View>
-
-      {/* ── Attendance Log History ──────────── */}
-      <View style={[styles.sectionHeader, { marginTop: DT.spacing.md }]}>
-        <Clock size={16} color={DT.color.primary} strokeWidth={2} />
-        <Text style={styles.sectionHeaderText}>Recent Gate Transit Ledger</Text>
-      </View>
-
-      <View style={styles.logsList}>
-        {SAMPLE_LOGS.map((log, idx) => {
-          const isPresent = log.status === 'present';
-          const isLate = log.status === 'late';
-          return (
-            <View key={idx} style={styles.logCard}>
-              <View style={styles.logDateColumn}>
-                <Text style={styles.logDateText}>{log.date}</Text>
-                <Text style={styles.logDayText}>{log.day}</Text>
-              </View>
-
-              <View style={{ flex: 1, paddingHorizontal: DT.spacing.sm }}>
-                <View style={styles.logPunchesRow}>
-                  <Text style={styles.logPunchIn}>In: {log.checkIn}</Text>
-                  <Text style={styles.logPunchOut}>Out: {log.checkOut}</Text>
-                </View>
-                <Text style={styles.logTerminalText}>Terminal: {log.terminal} • {log.hours}</Text>
-              </View>
-
-              <View
-                style={[
-                  styles.logStatusBadge,
-                  isPresent
-                    ? { backgroundColor: DT.color.successBg }
-                    : isLate
-                    ? { backgroundColor: DT.color.warningBg }
-                    : { backgroundColor: DT.color.infoBg },
-                ]}
+            <View style={[styles.headerButtonsRow, isSmallMobile && styles.headerButtonsRowFull]}>
+              <TouchableOpacity
+                style={[styles.applyLeaveBtn, isSmallMobile && { flex: 1 }]}
+                onPress={() => setShowLeaveModal(true)}
+                activeOpacity={0.8}
               >
-                <Text
-                  style={[
-                    styles.logStatusText,
-                    isPresent
-                      ? { color: DT.color.success }
-                      : isLate
-                      ? { color: DT.color.warning }
-                      : { color: DT.color.info },
-                  ]}
-                >
-                  {log.status === 'present' ? 'Present' : log.status === 'late' ? 'Late' : 'Leave'}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-      </View>
-
-      {/* ── Apply Leave Modal ───────────────── */}
-      <Modal visible={showLeaveModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Apply for Leave</Text>
-              <TouchableOpacity onPress={() => setShowLeaveModal(false)}>
-                <X size={20} color={DT.color.textSecondary} />
+                <Plus size={15} color="#FFFFFF" strokeWidth={2.4} />
+                <Text style={styles.applyLeaveBtnText}>Apply Leave</Text>
               </TouchableOpacity>
             </View>
-
-            {submittedMessage ? (
-              <View style={styles.submittedBox}>
-                <CheckCircle2 size={36} color={DT.color.success} strokeWidth={2} />
-                <Text style={styles.submittedTitle}>Leave Application Sent!</Text>
-                <Text style={styles.submittedDesc}>Submitted to Principal for digital countersignature</Text>
-              </View>
-            ) : (
-              <>
-                <Text style={styles.formLabel}>Leave Category</Text>
-                <View style={styles.leaveTypeRow}>
-                  {['Casual Leave', 'Medical Leave', 'On-Duty (CBSE)'].map((type) => (
-                    <TouchableOpacity
-                      key={type}
-                      style={[styles.typeBtn, leaveType === type && styles.typeBtnActive]}
-                      onPress={() => setLeaveType(type)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.typeBtnText, leaveType === type && styles.typeBtnTextActive]}>
-                        {type}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <Text style={styles.formLabel}>Date Range</Text>
-                <View style={styles.dateRangeBox}>
-                  <Calendar size={16} color={DT.color.primary} />
-                  <Text style={styles.dateRangeText}>Next Monday - Tuesday (2 Days)</Text>
-                </View>
-
-                <Text style={styles.formLabel}>Reason / Classroom Coverage</Text>
-                <TextInput
-                  style={styles.reasonInput}
-                  placeholder="State reason and replacement faculty for periods..."
-                  placeholderTextColor={DT.color.textMuted}
-                  multiline
-                  numberOfLines={3}
-                  value={leaveReason}
-                  onChangeText={setLeaveReason}
-                />
-
-                <TouchableOpacity style={styles.submitLeaveBtn} onPress={handleApplyLeave} activeOpacity={0.8}>
-                  <Send size={15} color="#FFFFFF" strokeWidth={2.2} />
-                  <Text style={styles.submitLeaveBtnText}>Submit to Principal</Text>
-                </TouchableOpacity>
-              </>
-            )}
           </View>
-        </View>
-      </Modal>
-    </ScrollView>
+
+          {/* Responsive Layout: 2 columns on tablet/desktop, 1 column on mobile */}
+          <View style={[styles.mainLayout, isTabletOrDesktop && styles.desktopLayout]}>
+            {/* Left Column: Today's Status & Balances */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              {/* ── Today's Check-In Status ───────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.titleRow}>
+                    <Clock size={18} color={DT.color.primary} strokeWidth={2} />
+                    <Text style={styles.cardTitle}>Today's Status</Text>
+                  </View>
+                  <View style={styles.statusPill}>
+                    <CheckCircle2 size={13} color={DT.color.success} strokeWidth={2.4} />
+                    <Text style={styles.statusPillText}>Verified Present</Text>
+                  </View>
+                </View>
+
+                <View style={styles.timesRow}>
+                  <View style={styles.timeCell}>
+                    <Text style={styles.timeLabel}>Check-In</Text>
+                    <Text style={styles.timeVal}>08:14 AM</Text>
+                    <Text style={styles.timeSub}>On-Time (Gate 01)</Text>
+                  </View>
+                  <View style={styles.timeCell}>
+                    <Text style={styles.timeLabel}>Shift Closes</Text>
+                    <Text style={styles.timeVal}>02:30 PM</Text>
+                    <Text style={styles.timeSub}>Standard Duty</Text>
+                  </View>
+                  <View style={styles.timeCell}>
+                    <Text style={styles.timeLabel}>Duty Duration</Text>
+                    <Text style={styles.timeVal}>6h 30m</Text>
+                    <Text style={styles.timeSub}>Full Academic Shift</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* ── Annual Leave Balances ─────────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.titleRow}>
+                    <CalendarDays size={18} color={DT.color.primary} strokeWidth={2} />
+                    <Text style={styles.cardTitle}>Annual Leave Balances</Text>
+                  </View>
+                </View>
+
+                <View style={styles.leaveGrid}>
+                  <View style={styles.leaveBox}>
+                    <Text style={styles.leaveBoxLabel}>Casual Leave</Text>
+                    <Text style={[styles.leaveBoxVal, { color: DT.color.primary }]}>8<Text style={styles.leaveBoxMax}> / 12</Text></Text>
+                    <Text style={styles.leaveBoxSub}>4 used</Text>
+                  </View>
+                  <View style={styles.leaveBox}>
+                    <Text style={styles.leaveBoxLabel}>Medical Leave</Text>
+                    <Text style={[styles.leaveBoxVal, { color: DT.color.info }]}>10<Text style={styles.leaveBoxMax}> / 10</Text></Text>
+                    <Text style={styles.leaveBoxSub}>Full balance</Text>
+                  </View>
+                  <View style={styles.leaveBox}>
+                    <Text style={styles.leaveBoxLabel}>Duty / Exam</Text>
+                    <Text style={[styles.leaveBoxVal, { color: DT.color.accentDark }]}>2</Text>
+                    <Text style={styles.leaveBoxSub}>Sanctioned</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Right Column: Attendance History Log */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>Attendance History</Text>
+                  <Text style={styles.cardSubtitle}>October 2026</Text>
+                </View>
+
+                {logs.map((log, idx) => {
+                  const isPresent = log.status === 'present';
+                  const isLate = log.status === 'late';
+                  return (
+                    <View key={idx} style={[styles.logRow, idx > 0 && styles.rowBorder]}>
+                      <View style={styles.logDateGroup}>
+                        <Text style={styles.logDate}>{log.date}</Text>
+                        <Text style={styles.logDay}>{log.day}</Text>
+                      </View>
+
+                      <View style={styles.logTimes}>
+                        <Text style={styles.logInTime}>In: {log.checkIn}</Text>
+                        <Text style={styles.logOutTime}>{log.checkOut !== '—' ? `Out: ${log.checkOut}` : 'Active'}</Text>
+                      </View>
+
+                      <View style={styles.logStatus}>
+                        <View
+                          style={[
+                            styles.logBadge,
+                            isPresent
+                              ? { backgroundColor: DT.color.successBg }
+                              : isLate
+                              ? { backgroundColor: DT.color.warningBg }
+                              : { backgroundColor: DT.color.infoBg },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.logBadgeText,
+                              isPresent
+                                ? { color: DT.color.success }
+                                : isLate
+                                ? { color: DT.color.warning }
+                                : { color: DT.color.info },
+                            ]}
+                          >
+                            {isPresent ? 'Present' : isLate ? 'Late' : 'Leave'}
+                          </Text>
+                        </View>
+                        <Text style={styles.logHours}>{log.hours}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </ResponsiveContainer>
+      </ScrollView>
+
+      {/* ── Apply Leave Responsive Modal ──────────────── */}
+      <ResponsiveModal
+        visible={showLeaveModal}
+        onClose={() => setShowLeaveModal(false)}
+        title="Apply for Leave"
+        maxWidth={460}
+      >
+        {submittedMessage ? (
+          <View style={styles.successState}>
+            <CheckCircle2 size={40} color={DT.color.success} />
+            <Text style={styles.successTitle}>Leave Application Submitted</Text>
+            <Text style={styles.successDesc}>Your request has been forwarded to the Principal for review.</Text>
+          </View>
+        ) : (
+          <View style={styles.modalBody}>
+            <Text style={styles.modalLabel}>Leave Category</Text>
+            <View style={styles.typeSelectorRow}>
+              {['Casual Leave', 'Medical Leave'].map((type) => (
+                <TouchableOpacity
+                  key={type}
+                  style={[styles.typeBtn, leaveType === type && styles.typeBtnActive]}
+                  onPress={() => setLeaveType(type)}
+                >
+                  <Text style={[styles.typeBtnText, leaveType === type && styles.typeBtnTextActive]}>
+                    {type}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.modalLabel}>Reason for Leave</Text>
+            <TextInput
+              style={styles.reasonInput}
+              placeholder="Enter reason for leave (e.g. family function, medical appointment)..."
+              placeholderTextColor={DT.color.textMuted}
+              value={leaveReason}
+              onChangeText={setLeaveReason}
+              multiline
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelModalBtn}
+                onPress={() => setShowLeaveModal(false)}
+              >
+                <Text style={styles.cancelModalBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.submitModalBtn}
+                onPress={handleApplyLeave}
+              >
+                <Check size={16} color="#FFFFFF" strokeWidth={2.4} />
+                <Text style={styles.submitModalBtnText}>Submit Application</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </ResponsiveModal>
+    </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DT.color.background },
-  content: { padding: DT.spacing.md, paddingBottom: 120 },
-
-  subHeader: { marginBottom: DT.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  sectionTitle: { ...DT.font.h1, color: DT.color.textPrimary, flexShrink: 1 },
+  container: {
+    flex: 1,
+    backgroundColor: DT.color.background,
+  },
+  content: {
+    padding: DT.spacing.md,
+    paddingBottom: 40,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: DT.spacing.md,
+  },
+  headerRowColumn: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: DT.spacing.sm,
+  },
+  headerButtonsRowFull: {
+    width: '100%',
+  },
+  mainLayout: {
+    gap: DT.spacing.md,
+  },
+  desktopLayout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  column: {
+    width: '100%',
+  },
+  desktopColumn: {
+    flex: 1,
+  },
+  sectionTitle: {
+    ...DT.font.h2,
+    color: DT.color.textPrimary,
+  },
+  subText: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    marginTop: 1,
+  },
+  headerButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   applyLeaveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     backgroundColor: DT.color.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: DT.radius.md,
   },
-  applyLeaveBtnText: { ...DT.font.labelSm, color: '#FFFFFF', fontWeight: '700' },
-  subText: { ...DT.font.bodySm, color: DT.color.textSecondary, marginTop: 2 },
-
-  // Today Hero
-  todayCard: {
+  applyLeaveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  card: {
     backgroundColor: DT.color.surface,
-    borderRadius: DT.radius.xl,
+    borderRadius: DT.radius.lg,
     padding: DT.spacing.md,
     borderWidth: 1,
     borderColor: DT.color.borderLight,
     marginBottom: DT.spacing.md,
     ...DT.shadow.sm,
   },
-  todayCardTop: { marginBottom: DT.spacing.md },
-  todayCardLabel: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10, letterSpacing: 0.8 },
-  statusPillRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: DT.spacing.sm,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardTitle: {
+    ...DT.font.h4,
+    color: DT.color.textPrimary,
+  },
+  cardSubtitle: {
+    ...DT.font.labelSm,
+    color: DT.color.textMuted,
+  },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,81 +423,240 @@ const styles = StyleSheet.create({
     backgroundColor: DT.color.successBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: DT.radius.full,
+    borderRadius: DT.radius.xs,
   },
-  statusPillText: { ...DT.font.labelSm, color: DT.color.success, fontWeight: '700' },
-  terminalTag: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 11 },
-
-  punchTimesGrid: { flexDirection: 'row', gap: 8 },
-  punchTimeCell: {
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DT.color.success,
+  },
+  timesRow: {
+    flexDirection: 'row',
+    gap: DT.spacing.sm,
+    marginTop: DT.spacing.xs,
+  },
+  timeCell: {
     flex: 1,
     backgroundColor: DT.color.surfaceDim,
     padding: DT.spacing.sm,
     borderRadius: DT.radius.md,
   },
-  punchTimeLabel: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10 },
-  punchTimeValue: { ...DT.font.h3, color: DT.color.textPrimary, marginVertical: 2 },
-  punchTimeSub: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 10 },
-
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: DT.spacing.sm },
-  sectionHeaderText: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700', letterSpacing: 0.5 },
-
-  // Leave Balances
-  leaveBalanceGrid: { flexDirection: 'row', gap: DT.spacing.xs, marginBottom: DT.spacing.md },
-  leaveBalanceCard: {
-    flex: 1,
-    backgroundColor: DT.color.surface,
-    padding: DT.spacing.sm,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: DT.color.borderLight,
-    ...DT.shadow.sm,
+  timeLabel: {
+    ...DT.font.labelSm,
+    color: DT.color.textMuted,
+    fontSize: 10,
   },
-  leaveBalanceLabel: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10 },
-  leaveBalanceBig: { ...DT.font.h2, marginVertical: 2 },
-  leaveBalanceMax: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 11 },
-  leaveBalanceSub: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 10 },
-
-  // Logs
-  logsList: { gap: DT.spacing.sm },
-  logCard: {
+  timeVal: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: DT.color.textPrimary,
+    marginVertical: 2,
+  },
+  timeSub: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    fontSize: 10,
+  },
+  leaveGrid: {
+    flexDirection: 'row',
+    gap: DT.spacing.sm,
+  },
+  leaveBox: {
+    flex: 1,
+    backgroundColor: DT.color.surfaceDim,
+    padding: DT.spacing.sm,
+    borderRadius: DT.radius.md,
+    alignItems: 'center',
+  },
+  leaveBoxLabel: {
+    ...DT.font.labelSm,
+    color: DT.color.textMuted,
+    fontSize: 11,
+  },
+  leaveBoxVal: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginVertical: 2,
+  },
+  leaveBoxMax: {
+    fontSize: 11,
+    color: DT.color.textMuted,
+  },
+  leaveBoxSub: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    fontSize: 10,
+  },
+  logRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: DT.color.surface,
-    padding: DT.spacing.md,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: DT.color.borderLight,
-    ...DT.shadow.sm,
+    justifyContent: 'space-between',
+    paddingVertical: DT.spacing.sm,
   },
-  logDateColumn: { width: 50 },
-  logDateText: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700' },
-  logDayText: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 11 },
-  logPunchesRow: { flexDirection: 'row', gap: 12 },
-  logPunchIn: { ...DT.font.labelSm, color: DT.color.textPrimary, fontWeight: '600' },
-  logPunchOut: { ...DT.font.labelSm, color: DT.color.textSecondary },
-  logTerminalText: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 10, marginTop: 2 },
-  logStatusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: DT.radius.xs },
-  logStatusText: { ...DT.font.labelSm, fontSize: 10, fontWeight: '700' },
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: DT.color.borderLight,
+  },
+  logDateGroup: {
+    width: 60,
+  },
+  logDate: {
+    ...DT.font.labelMd,
+    color: DT.color.textPrimary,
+    fontWeight: '700',
+  },
+  logDay: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 11,
+  },
+  logTimes: {
+    flex: 1,
+    paddingHorizontal: DT.spacing.sm,
+  },
+  logInTime: {
+    ...DT.font.bodySm,
+    color: DT.color.textPrimary,
+    fontSize: 12,
+  },
+  logOutTime: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 11,
+  },
+  logStatus: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  logBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: DT.radius.xs,
+  },
+  logBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  logHours: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 10,
+  },
 
   // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: DT.color.surface, borderTopLeftRadius: DT.radius.xxl, borderTopRightRadius: DT.radius.xxl, padding: DT.spacing.lg },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: DT.spacing.md },
-  modalTitle: { ...DT.font.h3, color: DT.color.textPrimary },
-  formLabel: { ...DT.font.labelSm, color: DT.color.textPrimary, marginTop: DT.spacing.sm, marginBottom: 4 },
-  leaveTypeRow: { flexDirection: 'row', gap: 6, marginBottom: DT.spacing.xs },
-  typeBtn: { flex: 1, paddingVertical: 8, borderRadius: DT.radius.md, backgroundColor: DT.color.surfaceDim, alignItems: 'center' },
-  typeBtnActive: { backgroundColor: DT.color.primary },
-  typeBtnText: { ...DT.font.labelSm, color: DT.color.textSecondary, fontSize: 11 },
-  typeBtnTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  dateRangeBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: DT.color.surfaceDim, padding: DT.spacing.sm, borderRadius: DT.radius.md },
-  dateRangeText: { ...DT.font.bodyMd, color: DT.color.textPrimary },
-  reasonInput: { backgroundColor: DT.color.surfaceDim, borderRadius: DT.radius.md, padding: DT.spacing.sm, textAlignVertical: 'top', height: 70, ...DT.font.bodySm, color: DT.color.textPrimary },
-  submitLeaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: DT.color.primary, paddingVertical: 12, borderRadius: DT.radius.md, marginTop: DT.spacing.md },
-  submitLeaveBtnText: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '700' },
-
-  submittedBox: { alignItems: 'center', paddingVertical: DT.spacing.lg },
-  submittedTitle: { ...DT.font.h3, color: DT.color.success, marginTop: DT.spacing.sm },
-  submittedDesc: { ...DT.font.bodySm, color: DT.color.textSecondary, textAlign: 'center', marginTop: 4 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: DT.spacing.lg,
+  },
+  modalCard: {
+    backgroundColor: DT.color.surface,
+    borderRadius: DT.radius.xl,
+    padding: DT.spacing.lg,
+    width: '100%',
+    maxWidth: 440,
+    ...DT.shadow.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: DT.spacing.md,
+    paddingBottom: DT.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: DT.color.borderLight,
+  },
+  modalTitle: {
+    ...DT.font.h3,
+    color: DT.color.textPrimary,
+  },
+  modalBody: {
+    gap: DT.spacing.sm,
+  },
+  modalLabel: {
+    ...DT.font.labelSm,
+    color: DT.color.textPrimary,
+    fontWeight: '600',
+  },
+  typeSelectorRow: {
+    flexDirection: 'row',
+    gap: DT.spacing.sm,
+    marginBottom: DT.spacing.xs,
+  },
+  typeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: DT.radius.md,
+    backgroundColor: DT.color.surfaceDim,
+    alignItems: 'center',
+  },
+  typeBtnActive: {
+    backgroundColor: DT.color.primaryLight,
+  },
+  typeBtnText: {
+    ...DT.font.labelSm,
+    color: DT.color.textSecondary,
+  },
+  typeBtnTextActive: {
+    color: DT.color.primary,
+    fontWeight: '700',
+  },
+  reasonInput: {
+    backgroundColor: DT.color.surfaceDim,
+    borderRadius: DT.radius.md,
+    padding: DT.spacing.sm,
+    height: 72,
+    textAlignVertical: 'top',
+    ...DT.font.bodySm,
+    color: DT.color.textPrimary,
+    borderWidth: 1,
+    borderColor: DT.color.border,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: DT.spacing.sm,
+    marginTop: DT.spacing.sm,
+  },
+  cancelModalBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: DT.radius.md,
+    borderWidth: 1,
+    borderColor: DT.color.border,
+  },
+  cancelModalBtnText: {
+    ...DT.font.labelSm,
+    color: DT.color.textSecondary,
+  },
+  submitModalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: DT.color.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: DT.radius.md,
+  },
+  submitModalBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  successState: {
+    alignItems: 'center',
+    paddingVertical: DT.spacing.lg,
+    gap: 8,
+  },
+  successTitle: {
+    ...DT.font.h3,
+    color: DT.color.textPrimary,
+  },
+  successDesc: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    textAlign: 'center',
+  },
 });

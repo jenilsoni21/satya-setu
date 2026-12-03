@@ -1,0 +1,80 @@
+{
+  "users": [
+    {
+      "id": "e9c6a5e3-f9a2-45f9-8463-7ecc290c3883",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "staff@satyasetu.edu",
+      "email_confirmed_at": "2026-10-29T20:43:15.017367Z",
+      "phone": "",
+      "confirmed_at": "2026-10-29T20:43:15.017367Z",
+      "last_sign_in_at": "2026-10-29T20:44:45.58768Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": [
+          "email"
+        ]
+      },
+      "user_metadata": {
+        "email_verified": true,
+        "full_name": "Mrs. Sunita Sharma",
+        "role": "staff"
+      },
+      "identities": null,
+      "created_at": "2026-10-15T11:44:07.445789Z",
+      "updated_at": "2026-10-29T20:44:45.59984Z",
+      "is_anonymous": false
+    },
+    {
+      "id": "43d1369d-a881-43f1-a74c-dc778ac80460",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "registrar@satyasetu.edu",
+      "email_confirmed_at": "2026-10-29T20:43:08.323603Z",
+      "phone": "",
+      "confirmed_at": "2026-10-29T20:43:08.323603Z",
+      "last_sign_in_at": "2026-10-29T20:43:54.371405Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": [
+          "email"
+        ]
+      },
+      "user_metadata": {
+        "email_verified": true,
+        "full_name": "Gate 01 Terminal Officer",
+        "role": "registrar"
+      },
+      "identities": null,
+      "created_at": "2026-10-15T11:44:05.91964Z",
+      "updated_at": "2026-10-29T20:43:54.375474Z",
+      "is_anonymous": false
+    },
+    {
+      "id": "cf9bd929-8f43-4ef9-a5af-5234fcba4f5a",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "admin@satyasetu.edu",
+      "email_confirmed_at": "2026-10-29T20:43:12.034147Z",
+      "phone": "",
+      "confirmed_at": "2026-10-29T20:43:12.034147Z",
+      "last_sign_in_at": "2026-10-29T20:45:52.818283Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": [
+          "email"
+        ]
+      },
+      "user_metadata": {
+        "email_verified": true,
+        "full_name": "Dr. Rameshwar Prasad Sharma",
+        "role": "admin"
+      },
+      "identities": null,
+      "created_at": "2026-10-15T11:44:04.097371Z",
+      "updated_at": "2026-10-29T20:45:52.828261Z",
+      "is_anonymous": false
+    }
+  ],
+  "aud": "authenticated"
+}

@@ -1,15 +1,14 @@
 /**
  * AdminDashboard — Executive Control Desk
  *
- * Matches the institutional admin dashboard design:
- * • Welcome header with live IST time and status indicator
- * • Stat tiles: Total Cadre, Present Today, Absent, Leave, Late (with Lucide icons)
- * • Reports Due widget with urgency badges
- * • Quick Administrative Actions (Push Notice, Roll, Gate Live, Authorize)
- * • Live Biometric Entry Feed with auto-refresh indicator
+ * Modern minimalist administration dashboard:
+ * • Concise greeting and date indicator
+ * • 4 Essential KPI summary cards (Total Staff, Present, Absent, On Leave)
+ * • Real-time attendance feed showing recent staff arrivals
+ * • Focused administrative quick actions
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,7 +16,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Image,
+  Platform,
 } from 'react-native';
 import {
   Users,
@@ -25,40 +24,58 @@ import {
   XCircle,
   CalendarDays,
   Clock,
-  ClipboardList,
   Bell,
   Printer,
-  Camera,
-  UserCheck,
-  TrendingUp,
-  LogOut,
   ChevronRight,
-  ShieldAlert,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
 import { useAuth } from '@/lib/AuthProvider';
+import { useResponsive } from '@/hooks/useResponsive';
+import { supabase } from '@/lib/supabaseClient';
+import { getApiBaseUrl } from '@/lib/apiConfig';
 
 export default function AdminDashboard() {
-  const { profile, signOut } = useAuth();
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const { profile } = useAuth();
+  const { isSmallMobile, isMobile, isTabletOrDesktop, maxContentWidth, screenPadding } = useResponsive();
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const timeStr = currentTime.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-    timeZone: 'Asia/Kolkata',
+  // Live KPI & attendance state from PostgreSQL
+  const [stats, setStats] = useState({
+    total_staff: 10,
+    present_today: 4,
+    late_today: 1,
+    on_leave: 1,
+    attendance_rate: 90.0,
+    recent_checkins: [
+      { name: 'Rajvi Zinzuvadiya', role: 'PGT Physics', time: '08:14 AM', status: 'On Time' },
+      { name: 'Janvi Vadoliya', role: 'TGT English', time: '08:19 AM', status: 'On Time' },
+      { name: 'Pramod Trivedi', role: 'PGT Mathematics', time: '08:34 AM', status: 'Late' },
+      { name: 'Prinsi Moliya', role: 'PRT Hindi', time: '08:05 AM', status: 'On Time' },
+    ],
   });
+
+  const loadStats = async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/rest/v1/dashboard/stats`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.total_staff === 'number') {
+          setStats(data);
+        }
+      }
+    } catch (err) {
+      console.log('Error fetching dynamic dashboard stats:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadStats();
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+    await loadStats();
+    setRefreshing(false);
   };
 
   const adminDisplayName =
@@ -66,374 +83,187 @@ export default function AdminDashboard() {
       ? profile.full_name
       : 'Divyansh Kugasiya';
 
+  const todayDate = new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
   return (
-    <View style={styles.safe}>
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: screenPadding }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DT.color.primary} />
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Header ──────────────────── */}
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <View style={styles.liveBadge}>
-              <Text style={styles.liveTag}>EXECUTIVE CONTROL DESK</Text>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveTime}>IST {timeStr} Live</Text>
-            </View>
-            <Text style={styles.greeting}>
-              Welcome back, {adminDisplayName}
-            </Text>
-            <Text style={styles.sessionInfo}>
-              Academic Session 2024-25 • Shree Satya Prakash School
-            </Text>
-          </View>
-          <Image
-            source={require('../../../assets/images/logo.png')}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-        </View>
-
-        {/* ── Time Filter Row ──────────── */}
-        <View style={styles.filterRow}>
-          {['Today', 'This Week', 'This Month'].map((label, i) => (
-            <TouchableOpacity
-              key={label}
-              style={[styles.filterBtn, i === 0 && styles.filterBtnActive]}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.filterText, i === 0 && styles.filterTextActive]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* ── Stat Tiles ──────────────── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.statsRow}
-        >
-          <StatTile
-            Icon={Users}
-            label="Total Cadre"
-            value="150"
-            sub="Active Roll"
-            extra="T: 98 • Adm: 24"
-            color={DT.color.primary}
-          />
-          <StatTile
-            Icon={CheckCircle2}
-            label="Present Today"
-            value="138"
-            sub="92.0%"
-            trend="+1.8% vs last week"
-            color={DT.color.success}
-          />
-          <StatTile
-            Icon={XCircle}
-            label="Absent Cadre"
-            value="6"
-            sub="4 Unexcused"
-            color={DT.color.danger}
-          />
-          <StatTile
-            Icon={CalendarDays}
-            label="Sanctioned Leave"
-            value="4"
-            sub="Approved"
-            color={DT.color.info}
-          />
-          <StatTile
-            Icon={Clock}
-            label="Late Arrivals"
-            value="2"
-            sub="Within 15m"
-            color={DT.color.warning}
-          />
-        </ScrollView>
-
-        {/* ── Reports Due ─────────────── */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <ClipboardList size={18} color={DT.color.primary} strokeWidth={2} />
-              <Text style={styles.sectionTitle}>Reports Due This Week</Text>
-            </View>
-            <View style={styles.dueBadge}>
-              <Text style={styles.dueBadgeText}>3 Due Today</Text>
-            </View>
+        <View style={[styles.innerBounds, { maxWidth: maxContentWidth }]}>
+          {/* ── Welcome Header ────────────────── */}
+          <View style={styles.header}>
+            <Text style={styles.greeting}>Welcome, {adminDisplayName}</Text>
+            <Text style={styles.dateSubtext}>{todayDate} • Academic Session 2024–25</Text>
           </View>
 
-          <ReportItem
-            title="Weekly Teacher Lesson Planners"
-            urgency="Urgent"
-            description="4 pending submissions from Middle Wing (Classes 6 to 8)"
-            deadline="Deadline: 11:30 AM Today"
-            action="Send Chaser"
-          />
-          <View style={styles.divider} />
-          <ReportItem
-            title="Q3 Performance Evaluations"
-            urgency="Action Needed"
-            description="6 probationary appraisals require Principal countersignature"
-            deadline="CBSE Audit Metric"
-            action="Review (6)"
-          />
-        </View>
-
-        {/* ── Quick Administrative Actions ───── */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionLabel}>EMERGENCY & DAILY ADMINISTRATIVE ACTIONS</Text>
-          <View style={styles.actionsGrid}>
-            {[
-              { Icon: Bell, label: 'Push Notice', sub: 'Staff broadcast' },
-              { Icon: Printer, label: 'Morning Roll', sub: 'Print physical' },
-              { Icon: Camera, label: 'Gate Live', sub: 'Kiosk visualiser' },
-              { Icon: UserCheck, label: 'Authorize…', sub: '4 unexcused…' },
-            ].map((item) => {
-              const ActionIcon = item.Icon;
-              return (
-                <TouchableOpacity key={item.label} style={styles.actionBtn} activeOpacity={0.7}>
-                  <View style={styles.actionIconContainer}>
-                    <ActionIcon size={20} color={DT.color.primary} strokeWidth={2} />
-                  </View>
-                  <Text style={styles.actionLabel}>{item.label}</Text>
-                  <Text style={styles.actionSub}>{item.sub}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ── Live Biometric Entry Feed ─────── */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.liveDot, { backgroundColor: DT.color.success }]} />
-              <Text style={styles.sectionTitle}>Live Biometric Entry Feed</Text>
-            </View>
-            <Text style={styles.autoRefresh}>Auto-refreshes (5s)</Text>
-          </View>
-
-          {/* Table header */}
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderText, { flex: 2 }]}>STAFF MEMBER</Text>
-            <Text style={[styles.tableHeaderText, { flex: 1 }]}>CHECK-IN</Text>
-            <Text style={[styles.tableHeaderText, { flex: 1 }]}>STATUS</Text>
-          </View>
-
-          {/* Sample rows */}
-          {[
-            { name: 'Rajvi Zinzuvadiya', role: 'PGT Senior Physics', time: '08:14 AM', status: 'Biometric', confidence: '99.4%' },
-            { name: 'Janvi Vadoliya', role: 'TGT English', time: '08:19 AM', status: 'Biometric', confidence: '98.9%' },
-            { name: 'Pramod Trivedi', role: 'PGT Mathematics', time: '08:34 AM', status: 'Late (Grace)', confidence: '' },
-            { name: 'Prinsi Moliya', role: 'PRT Hindi', time: '08:05 AM', status: 'Biometric', confidence: '99.1%' },
-          ].map((row) => (
-            <View key={row.name} style={styles.tableRow}>
-              <View style={{ flex: 2 }}>
-                <Text style={styles.staffName}>{row.name}</Text>
-                <Text style={styles.staffRole}>{row.role}</Text>
-              </View>
-              <Text style={[styles.tableCell, { flex: 1 }]}>{row.time}</Text>
-              <View style={{ flex: 1 }}>
-                <View
-                  style={[
-                    styles.statusChip,
-                    {
-                      backgroundColor: row.status.includes('Late')
-                        ? DT.color.warningBg
-                        : DT.color.successBg,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusChipText,
-                      {
-                        color: row.status.includes('Late')
-                          ? DT.color.warning
-                          : DT.color.success,
-                      },
-                    ]}
-                  >
-                    {row.status}
-                  </Text>
+          {/* ── Core KPI Summary Grid (4-col on Tablet/Desktop, 2-col on Mobile) ─── */}
+          <View style={styles.kpiGrid}>
+            <View style={[styles.kpiCard, isTabletOrDesktop ? styles.kpiCardQuarter : isSmallMobile ? styles.kpiCardFull : styles.kpiCardHalf]}>
+              <View style={styles.kpiTop}>
+                <Text style={styles.kpiLabel}>Total Staff</Text>
+                <View style={[styles.kpiIconBox, { backgroundColor: DT.color.primaryLight }]}>
+                  <Users size={16} color={DT.color.primary} strokeWidth={2.2} />
                 </View>
-                {row.confidence ? (
-                  <Text style={styles.confidenceText}>{row.confidence}</Text>
-                ) : null}
+              </View>
+              <Text style={[styles.kpiValue, { color: DT.color.textPrimary }]}>{stats.total_staff}</Text>
+              <Text style={styles.kpiSub}>Active cadre on roll</Text>
+            </View>
+
+            <View style={[styles.kpiCard, isTabletOrDesktop ? styles.kpiCardQuarter : isSmallMobile ? styles.kpiCardFull : styles.kpiCardHalf]}>
+              <View style={styles.kpiTop}>
+                <Text style={styles.kpiLabel}>Present Today</Text>
+                <View style={[styles.kpiIconBox, { backgroundColor: DT.color.successBg }]}>
+                  <CheckCircle2 size={16} color={DT.color.success} strokeWidth={2.2} />
+                </View>
+              </View>
+              <Text style={[styles.kpiValue, { color: DT.color.success }]}>{stats.present_today}</Text>
+              <Text style={styles.kpiSub}>{stats.attendance_rate}% attendance rate</Text>
+            </View>
+
+            <View style={[styles.kpiCard, isTabletOrDesktop ? styles.kpiCardQuarter : isSmallMobile ? styles.kpiCardFull : styles.kpiCardHalf]}>
+              <View style={styles.kpiTop}>
+                <Text style={styles.kpiLabel}>Late Arrivals</Text>
+                <View style={[styles.kpiIconBox, { backgroundColor: DT.color.warningBg }]}>
+                  <Clock size={16} color={DT.color.warning} strokeWidth={2.2} />
+                </View>
+              </View>
+              <Text style={[styles.kpiValue, { color: DT.color.warning }]}>{stats.late_today}</Text>
+              <Text style={styles.kpiSub}>Past grace period</Text>
+            </View>
+
+            <View style={[styles.kpiCard, isTabletOrDesktop ? styles.kpiCardQuarter : isSmallMobile ? styles.kpiCardFull : styles.kpiCardHalf]}>
+              <View style={styles.kpiTop}>
+                <Text style={styles.kpiLabel}>On Leave</Text>
+                <View style={[styles.kpiIconBox, { backgroundColor: DT.color.infoBg }]}>
+                  <CalendarDays size={16} color={DT.color.info} strokeWidth={2.2} />
+                </View>
+              </View>
+              <Text style={[styles.kpiValue, { color: DT.color.info }]}>{stats.on_leave}</Text>
+              <Text style={styles.kpiSub}>Approved leaves</Text>
+            </View>
+          </View>
+
+          {/* ── Lower Section: 2-Column on Tablet/Desktop, Stack on Mobile ── */}
+          <View style={[styles.bottomSection, isTabletOrDesktop && styles.bottomSectionTwoCol]}>
+            {/* Today's Attendance Activity */}
+            <View style={[styles.card, isTabletOrDesktop && styles.cardLeftCol]}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Recent Check-Ins</Text>
+                <Text style={styles.cardSubtitle}>Today's gate activity</Text>
+              </View>
+
+              {stats.recent_checkins.map((item, idx) => {
+                const isLate = item.status === 'Late';
+                return (
+                  <View key={idx} style={[styles.activityRow, idx > 0 && styles.rowBorder]}>
+                    <View style={styles.activityInfo}>
+                      <Text style={styles.activityName}>{item.name}</Text>
+                      <Text style={styles.activityRole}>{item.role}</Text>
+                    </View>
+                    <View style={styles.activityMeta}>
+                      <Text style={styles.activityTime}>{item.time}</Text>
+                      <View
+                        style={[
+                          styles.statusPill,
+                          { backgroundColor: isLate ? DT.color.warningBg : DT.color.successBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusPillText,
+                            { color: isLate ? DT.color.warning : DT.color.success },
+                          ]}
+                        >
+                          {item.status}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* Quick Administrative Tools */}
+            <View style={[styles.card, isTabletOrDesktop && styles.cardRightCol]}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Administrative Actions</Text>
+                <Text style={styles.cardSubtitle}>Cadre controls</Text>
+              </View>
+              <View style={[styles.toolsRow, isTabletOrDesktop && styles.toolsRowCol]}>
+                <TouchableOpacity style={styles.toolBtn} activeOpacity={0.7}>
+                  <View style={[styles.toolIconBox, { backgroundColor: DT.color.primaryLight }]}>
+                    <Bell size={18} color={DT.color.primary} strokeWidth={2} />
+                  </View>
+                  <View style={styles.toolTextGroup}>
+                    <Text style={styles.toolLabel}>Staff Notice</Text>
+                    <Text style={styles.toolSub}>Broadcast to all faculty</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.toolBtn} activeOpacity={0.7}>
+                  <View style={[styles.toolIconBox, { backgroundColor: DT.color.successBg }]}>
+                    <Printer size={18} color={DT.color.success} strokeWidth={2} />
+                  </View>
+                  <View style={styles.toolTextGroup}>
+                    <Text style={styles.toolLabel}>Print Roll</Text>
+                    <Text style={styles.toolSub}>Download today's roll</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             </View>
-          ))}
+          </View>
         </View>
-
-        {/* ── Sign Out ────────────────── */}
-        <TouchableOpacity style={styles.signOutBtn} onPress={signOut} activeOpacity={0.7}>
-          <LogOut size={16} color={DT.color.danger} strokeWidth={2} />
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
       </ScrollView>
     </View>
   );
 }
 
-// ── Sub-components ──────────────────────────────────────────
-function StatTile({
-  Icon,
-  label,
-  value,
-  sub,
-  extra,
-  trend,
-  color,
-}: {
-  Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-  label: string;
-  value: string;
-  sub: string;
-  extra?: string;
-  trend?: string;
-  color: string;
-}) {
-  return (
-    <View style={styles.statTile}>
-      <View style={styles.statTileHeader}>
-        <Text style={styles.statLabel}>{label}</Text>
-        <View style={styles.statIconBadge}>
-          <Icon size={16} color={color} strokeWidth={2} />
-        </View>
-      </View>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statSub}>{sub}</Text>
-      {trend && (
-        <View style={styles.trendRow}>
-          <TrendingUp size={12} color={DT.color.success} strokeWidth={2.2} />
-          <Text style={styles.trendText}>{trend}</Text>
-        </View>
-      )}
-      {extra && <Text style={styles.statExtra}>{extra}</Text>}
-    </View>
-  );
-}
-
-function ReportItem({
-  title,
-  urgency,
-  description,
-  deadline,
-  action,
-}: {
-  title: string;
-  urgency: string;
-  description: string;
-  deadline: string;
-  action: string;
-}) {
-  const isUrgent = urgency === 'Urgent';
-  return (
-    <View style={styles.reportItem}>
-      <View style={styles.reportHeader}>
-        <Text style={styles.reportTitle}>{title}</Text>
-        <View
-          style={[
-            styles.urgencyBadge,
-            { backgroundColor: isUrgent ? DT.color.dangerBg : DT.color.warningBg },
-          ]}
-        >
-          <Text
-            style={[
-              styles.urgencyText,
-              { color: isUrgent ? DT.color.danger : DT.color.warning },
-            ]}
-          >
-            {urgency}
-          </Text>
-        </View>
-      </View>
-      <Text style={styles.reportDesc}>{description}</Text>
-      <View style={styles.reportFooter}>
-        <Text style={styles.reportDeadline}>{deadline}</Text>
-        <TouchableOpacity activeOpacity={0.7} style={styles.reportActionRow}>
-          <Text style={styles.reportAction}>{action}</Text>
-          <ChevronRight size={13} color={DT.color.primary} strokeWidth={2.2} />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: DT.color.background },
-  scroll: { flex: 1 },
-  scrollContent: { padding: DT.spacing.md },
-
-  // Header
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  container: {
+    flex: 1,
+    backgroundColor: DT.color.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingVertical: DT.spacing.md,
+    paddingBottom: 40,
     alignItems: 'center',
+  },
+  innerBounds: {
+    width: '100%',
+  },
+  header: {
     marginBottom: DT.spacing.md,
   },
-  headerLeft: {
-    flex: 1,
-    paddingRight: DT.spacing.sm,
+  greeting: {
+    ...DT.font.h1,
+    color: DT.color.textPrimary,
   },
-  headerLogo: {
-    width: 52,
-    height: 52,
+  dateSubtext: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    marginTop: 2,
   },
-  liveBadge: {
+  kpiGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: DT.spacing.sm,
-  },
-  liveTag: {
-    ...DT.font.labelSm,
-    color: DT.color.accent,
-    backgroundColor: DT.color.accentLight,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: DT.radius.xs,
-    overflow: 'hidden',
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: DT.color.accent,
-  },
-  liveTime: { ...DT.font.labelSm, color: DT.color.textSecondary },
-  greeting: { ...DT.font.h1, color: DT.color.textPrimary },
-  sessionInfo: { ...DT.font.bodySm, color: DT.color.textMuted, marginTop: 2 },
-
-  // Filter
-  filterRow: {
-    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: DT.spacing.sm,
-    marginBottom: DT.spacing.lg,
+    marginBottom: DT.spacing.md,
   },
-  filterBtn: {
-    paddingHorizontal: DT.spacing.md,
-    paddingVertical: 6,
-    borderRadius: DT.radius.full,
-    backgroundColor: DT.color.surfaceDim,
-  },
-  filterBtnActive: { backgroundColor: DT.color.primary },
-  filterText: { ...DT.font.labelSm, color: DT.color.textSecondary },
-  filterTextActive: { color: '#FFF', fontWeight: '700' },
-
-  // Stat tiles
-  statsRow: { gap: DT.spacing.sm, paddingBottom: DT.spacing.md },
-  statTile: {
-    width: 140,
+  kpiCard: {
     backgroundColor: DT.color.surface,
     borderRadius: DT.radius.lg,
     padding: DT.spacing.md,
@@ -441,156 +271,163 @@ const styles = StyleSheet.create({
     borderColor: DT.color.borderLight,
     ...DT.shadow.sm,
   },
-  statTileHeader: {
+  kpiCardHalf: {
+    minWidth: '47%',
+    flex: 1,
+  },
+  kpiCardQuarter: {
+    minWidth: '22%',
+    flex: 1,
+  },
+  kpiCardFull: {
+    minWidth: '100%',
+    flex: 1,
+  },
+  bottomSection: {
+    width: '100%',
+  },
+  bottomSectionTwoCol: {
+    flexDirection: 'row',
+    gap: DT.spacing.md,
+    alignItems: 'flex-start',
+  },
+  cardLeftCol: {
+    flex: 1.2,
+    marginBottom: 0,
+  },
+  cardRightCol: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  toolsRowCol: {
+    flexDirection: 'column',
+    gap: DT.spacing.sm,
+  },
+  kpiTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: DT.spacing.xs,
   },
-  statIconBadge: {
+  kpiLabel: {
+    ...DT.font.labelSm,
+    color: DT.color.textSecondary,
+  },
+  kpiIconBox: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: DT.color.surfaceDim,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  statLabel: { ...DT.font.labelSm, color: DT.color.textMuted },
-  statValue: { ...DT.font.h1, marginVertical: DT.spacing.xs },
-  statSub: { ...DT.font.bodySm, color: DT.color.textSecondary },
-  statExtra: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10, marginTop: 2 },
-  trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 3,
+  kpiValue: {
+    fontSize: 26,
+    fontWeight: '800',
+    marginVertical: 2,
   },
-  trendText: {
-    ...DT.font.labelSm,
-    color: DT.color.success,
-    fontSize: 10,
-    fontWeight: '600',
+  kpiSub: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 11,
   },
-
-  // Sections
-  sectionCard: {
+  card: {
     backgroundColor: DT.color.surface,
-    borderRadius: DT.radius.xl,
-    padding: DT.spacing.lg,
+    borderRadius: DT.radius.lg,
+    padding: DT.spacing.md,
     marginBottom: DT.spacing.md,
     borderWidth: 1,
     borderColor: DT.color.borderLight,
     ...DT.shadow.sm,
   },
-  sectionHeader: {
+  cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: DT.spacing.md,
+    marginBottom: DT.spacing.sm,
   },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  cardTitle: {
+    ...DT.font.h4,
+    color: DT.color.textPrimary,
   },
-  sectionTitle: { ...DT.font.h3, color: DT.color.textPrimary },
-  sectionLabel: {
+  cardSubtitle: {
     ...DT.font.labelSm,
     color: DT.color.textMuted,
-    letterSpacing: 0.8,
-    marginBottom: DT.spacing.md,
   },
-  dueBadge: {
-    backgroundColor: DT.color.dangerBg,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: DT.radius.full,
-  },
-  dueBadgeText: { ...DT.font.labelSm, color: DT.color.danger, fontWeight: '700' },
-  divider: { height: 1, backgroundColor: DT.color.borderLight, marginVertical: DT.spacing.md },
-
-  // Report items
-  reportItem: {},
-  reportHeader: {
+  activityRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    paddingVertical: DT.spacing.sm,
   },
-  reportTitle: { ...DT.font.h4, color: DT.color.textPrimary, flex: 1 },
-  urgencyBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: DT.radius.xs },
-  urgencyText: { ...DT.font.labelSm, fontSize: 10, fontWeight: '700' },
-  reportDesc: { ...DT.font.bodySm, color: DT.color.textSecondary, marginBottom: DT.spacing.xs },
-  reportFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  reportDeadline: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 11 },
-  reportActionRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  reportAction: { ...DT.font.labelSm, color: DT.color.primary, fontWeight: '700' },
-
-  // Actions grid
-  actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: DT.spacing.sm },
-  actionBtn: {
-    width: '48%',
-    backgroundColor: DT.color.surfaceDim,
-    borderRadius: DT.radius.lg,
-    padding: DT.spacing.md,
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: DT.color.borderLight,
+  },
+  activityInfo: {
+    flex: 1,
+  },
+  activityName: {
+    ...DT.font.labelMd,
+    color: DT.color.textPrimary,
+    fontWeight: '600',
+  },
+  activityRole: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  activityMeta: {
+    alignItems: 'flex-end',
+    gap: 3,
+  },
+  activityTime: {
+    ...DT.font.labelSm,
+    color: DT.color.textSecondary,
+    fontSize: 11,
+  },
+  statusPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: DT.radius.xs,
+  },
+  statusPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  toolsRow: {
+    flexDirection: 'row',
+    gap: DT.spacing.sm,
+  },
+  toolBtn: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    backgroundColor: DT.color.surfaceDim,
+    padding: DT.spacing.sm,
+    borderRadius: DT.radius.md,
     borderWidth: 1,
     borderColor: DT.color.borderLight,
   },
-  actionIconContainer: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: DT.color.primaryLight,
+  toolIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: DT.spacing.xs,
   },
-  actionLabel: { ...DT.font.labelMd, color: DT.color.textPrimary },
-  actionSub: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 11 },
-
-  // Biometric feed
-  autoRefresh: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 11 },
-  tableHeader: {
-    flexDirection: 'row',
-    paddingVertical: DT.spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: DT.color.borderLight,
-    marginBottom: DT.spacing.xs,
+  toolTextGroup: {
+    flex: 1,
   },
-  tableHeaderText: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10, letterSpacing: 0.5 },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: DT.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: DT.color.borderLight,
+  toolLabel: {
+    ...DT.font.labelSm,
+    color: DT.color.textPrimary,
+    fontWeight: '700',
   },
-  staffName: { ...DT.font.labelMd, color: DT.color.textPrimary },
-  staffRole: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 11 },
-  tableCell: { ...DT.font.bodySm, color: DT.color.textSecondary },
-  statusChip: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: DT.radius.xs,
-    alignSelf: 'flex-start',
+  toolSub: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 10,
   },
-  statusChipText: { ...DT.font.labelSm, fontSize: 10, fontWeight: '700' },
-  confidenceText: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 9, marginTop: 1 },
-
-  // Sign out
-  signOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: DT.color.surface,
-    paddingVertical: DT.spacing.md,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: DT.color.dangerBg,
-    marginTop: DT.spacing.md,
-    marginBottom: DT.spacing.xl,
-  },
-  signOutText: { ...DT.font.labelMd, color: DT.color.danger, fontWeight: '700' },
 });

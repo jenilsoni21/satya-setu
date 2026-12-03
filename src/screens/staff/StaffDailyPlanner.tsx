@@ -1,14 +1,13 @@
 /**
  * StaffDailyPlanner — Daily Lesson Planner & Academic Checklist
  *
- * Dedicated teacher module:
- * • Date switcher: Today's schedule & periods
- * • Teaching timetable periods with syllabus chapter & classroom details
- * • Interactive checklist: Period lesson plan, lab apparatus setup, CBSE homework upload
- * • Quick Add Task & "Submit to Principal" countersignature trigger
+ * Modern minimalist lesson planner:
+ * • Today's teaching schedule & classroom periods
+ * • Interactive period checklist
+ * • Quick Add Task & 1-click submission to Principal
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,14 +20,17 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock,
-  BookOpen,
   Plus,
   Send,
   Calendar,
-  AlertCircle,
-  FileCheck,
+  Check,
+  Circle,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
+import { useResponsive } from '@/hooks/useResponsive';
+import ResponsiveContainer from '@/components/responsive/ResponsiveContainer';
+import { useAuth } from '@/lib/AuthProvider';
+import { supabase } from '@/lib/supabaseClient';
 
 interface PeriodPlan {
   period: string;
@@ -43,306 +45,460 @@ interface PeriodPlan {
 const SAMPLE_PERIODS: PeriodPlan[] = [
   {
     period: 'Period 1',
-    time: '08:30 - 09:15 AM',
+    time: '08:30 – 09:15 AM',
     classGroup: 'Class 11-A',
     subject: 'Physics (Theory)',
-    topic: 'Chapter 3: Electrostatics & Coulomb’s Law derivations',
-    room: 'Room 204 (Senior Wing)',
+    topic: 'Electrostatics & Coulomb’s Law',
+    room: 'Room 204',
     status: 'completed',
   },
   {
     period: 'Period 3',
-    time: '10:15 - 11:00 AM',
+    time: '10:15 – 11:00 AM',
     classGroup: 'Class 12-B',
     subject: 'Physics Laboratory',
-    topic: 'Experiment 4: Optical Bench - Focal length of convex lens',
-    room: 'Central Physics Lab 02',
+    topic: 'Optical Bench: Convex Lens Focal Length',
+    room: 'Central Physics Lab',
     status: 'current',
   },
   {
     period: 'Period 5',
-    time: '12:00 - 12:45 PM',
+    time: '12:00 – 12:45 PM',
     classGroup: 'Class 9-C',
     subject: 'General Science',
-    topic: 'Forces and Laws of Motion - Numerical problem sets',
-    room: 'Room 108 (Middle Wing)',
+    topic: 'Laws of Motion & Problem Sets',
+    room: 'Room 108',
     status: 'upcoming',
   },
 ];
 
 export default function StaffDailyPlanner() {
+  const { profile } = useAuth();
+  const { isTabletOrDesktop } = useResponsive();
   const [tasks, setTasks] = useState([
-    { id: 't1', text: 'Prepare projectile motion apparatus for Period 3', done: true },
-    { id: 't2', text: 'Collect Class 11-A Chapter 2 test notebook submissions', done: true },
-    { id: 't3', text: 'Upload weekly question bank for CBSE Board remediation', done: false },
-    { id: 't4', text: 'Submit Week 42 Lesson Planner for Principal review', done: false },
+    { id: 't1', text: 'Set up convex lens apparatus for Period 3 Physics Lab', done: true },
+    { id: 't2', text: 'Verify Class 11-A Chapter 3 numerical assignments', done: true },
+    { id: 't3', text: 'Upload weekly revision worksheet to student portal', done: false },
+    { id: 't4', text: 'Submit Week 42 Lesson Plan for Principal countersignature', done: false },
   ]);
   const [newTaskText, setNewTaskText] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    const loadPlanner = async () => {
+      if (!profile?.id) return;
+      try {
+        const { data } = await supabase
+          .from('daily_planners')
+          .select('*')
+          .eq('staff_id', profile.id)
+          .eq('date', todayStr)
+          .single();
+
+        if (data?.checklist && Array.isArray(data.checklist) && data.checklist.length > 0) {
+          setTasks(data.checklist.map((t: any) => ({
+            id: t.id || Math.random().toString(),
+            text: t.task || t.text,
+            done: !!t.done,
+          })));
+        }
+      } catch (e) {
+        console.log('Error loading planner:', e);
+      }
+    };
+    loadPlanner();
+  }, [profile]);
+
+  const savePlanner = async (updatedTasks: any[]) => {
+    if (!profile?.id) return;
+    try {
+      await supabase.from('daily_planners').insert({
+        staff_id: profile.id,
+        date: todayStr,
+        checklist: updatedTasks.map((t) => ({ id: t.id, task: t.text, done: t.done })),
+        content: SAMPLE_PERIODS,
+      });
+    } catch (e) {
+      console.log('Error saving planner to DB:', e);
+    }
+  };
+
   const toggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
-    );
+    setTasks((prev) => {
+      const updated = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      savePlanner(updated);
+      return updated;
+    });
   };
 
   const addTask = () => {
     if (!newTaskText.trim()) return;
-    setTasks((prev) => [
-      ...prev,
-      { id: Date.now().toString(), text: newTaskText.trim(), done: false },
-    ]);
+    const newTask = { id: Date.now().toString(), text: newTaskText.trim(), done: false };
+    setTasks((prev) => {
+      const updated = [...prev, newTask];
+      savePlanner(updated);
+      return updated;
+    });
     setNewTaskText('');
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* ── Subheader ──────────────────────── */}
-      <View style={styles.subHeader}>
-        <View style={styles.titleRow}>
-          <Text style={styles.sectionTitle}>Daily Lesson Planner</Text>
-          <View style={styles.dateBadge}>
-            <Calendar size={13} color={DT.color.primary} strokeWidth={2} />
-            <Text style={styles.dateBadgeText}>Today's Schedule</Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer>
+          {/* ── Subheader ──────────────────────── */}
+          <View style={styles.header}>
+            <Text style={styles.sectionTitle}>Daily Planner</Text>
+            <Text style={styles.subText}>Teaching periods, classroom tasks & CBSE compliance</Text>
           </View>
-        </View>
-        <Text style={styles.subText}>Period periods, classroom objectives & CBSE compliance</Text>
-      </View>
 
-      {/* ── Submission Alert Banner ────────── */}
-      <View style={styles.auditCard}>
-        <View style={styles.auditIcon}>
-          <FileCheck size={20} color={DT.color.primary} strokeWidth={2} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.auditTitle}>CBSE Weekly Lesson Audit</Text>
-          <Text style={styles.auditDesc}>
-            {submitted
-              ? 'Plan submitted to Principal Divyansh Kugasiya'
-              : 'Submit before 11:30 AM for Principal countersignature'}
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.submitPlanBtn, submitted && { backgroundColor: DT.color.successBg }]}
-          onPress={() => setSubmitted(true)}
-          disabled={submitted}
-          activeOpacity={0.7}
-        >
-          {submitted ? (
-            <Text style={[styles.submitPlanText, { color: DT.color.success }]}>Submitted</Text>
-          ) : (
-            <>
-              <Send size={13} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.submitPlanText}>Submit</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
+          {/* ── Weekly Submission Banner ───────── */}
+          <View style={styles.submissionCard}>
+            <View style={styles.submissionInfo}>
+              <Text style={styles.submissionTitle}>Weekly Lesson Plan Status</Text>
+              <Text style={styles.submissionSub}>
+                {submitted
+                  ? 'Plan submitted to Principal Divyansh Kugasiya'
+                  : 'Submit before Monday 11:30 AM for weekly countersignature'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.submitPlanBtn, submitted && styles.submitPlanBtnDone]}
+              onPress={() => setSubmitted(true)}
+              disabled={submitted}
+              activeOpacity={0.8}
+            >
+              {submitted ? (
+                <Text style={styles.submitPlanBtnTextDone}>Submitted ✓</Text>
+              ) : (
+                <>
+                  <Send size={13} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.submitPlanBtnText}>Submit</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
 
-      {/* ── Today's Periods Schedule ───────── */}
-      <View style={styles.sectionHeader}>
-        <BookOpen size={16} color={DT.color.primary} strokeWidth={2} />
-        <Text style={styles.sectionHeaderText}>Assigned Class Periods Today</Text>
-      </View>
+          {/* Responsive Layout: 2 columns on tablet/desktop, 1 column on mobile */}
+          <View style={[styles.mainLayout, isTabletOrDesktop && styles.desktopLayout]}>
+            {/* Left Column: Today's Timetable Periods */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>Today's Lectures & Labs</Text>
+                  <Text style={styles.cardSubtitle}>3 Scheduled Periods</Text>
+                </View>
 
-      <View style={styles.periodsList}>
-        {SAMPLE_PERIODS.map((p, idx) => {
-          const isCurrent = p.status === 'current';
-          const isDone = p.status === 'completed';
-          return (
-            <View key={idx} style={[styles.periodCard, isCurrent && styles.periodCardCurrent]}>
-              <View style={styles.periodCardLeft}>
-                <View
-                  style={[
-                    styles.periodStatusDot,
-                    isDone
-                      ? { backgroundColor: DT.color.success }
-                      : isCurrent
-                      ? { backgroundColor: DT.color.accent }
-                      : { backgroundColor: DT.color.textMuted },
-                  ]}
-                />
-                <View style={{ flex: 1 }}>
-                  <View style={styles.periodHeaderRow}>
-                    <Text style={styles.periodNumber}>{p.period}</Text>
-                    <Text style={styles.periodTime}>{p.time}</Text>
-                    <View style={styles.classPill}>
-                      <Text style={styles.classPillText}>{p.classGroup}</Text>
+                {SAMPLE_PERIODS.map((p, idx) => {
+                  const isCompleted = p.status === 'completed';
+                  const isCurrent = p.status === 'current';
+                  return (
+                    <View key={idx} style={[styles.periodRow, idx > 0 && styles.rowBorder]}>
+                      <View style={styles.periodTimeCol}>
+                        <Text style={styles.periodNum}>{p.period}</Text>
+                        <Text style={styles.periodTime}>{p.time}</Text>
+                      </View>
+
+                      <View style={styles.periodDetails}>
+                        <View style={styles.periodTopLine}>
+                          <Text style={styles.periodClass}>{p.classGroup} • {p.subject}</Text>
+                          <View
+                            style={[
+                              styles.periodStatusBadge,
+                              isCompleted
+                                ? { backgroundColor: DT.color.successBg }
+                                : isCurrent
+                                ? { backgroundColor: DT.color.primaryLight }
+                                : { backgroundColor: DT.color.surfaceDim },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.periodStatusText,
+                                isCompleted
+                                  ? { color: DT.color.success }
+                                  : isCurrent
+                                  ? { color: DT.color.primary }
+                                  : { color: DT.color.textMuted },
+                              ]}
+                            >
+                              {isCompleted ? 'Completed' : isCurrent ? 'Ongoing' : 'Upcoming'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.periodTopic}>{p.topic}</Text>
+                        <Text style={styles.periodRoom}>{p.room}</Text>
+                      </View>
                     </View>
-                  </View>
-                  <Text style={styles.subjectText}>{p.subject}</Text>
-                  <Text style={styles.topicText}>{p.topic}</Text>
-                  <Text style={styles.roomText}>{p.room}</Text>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Right Column: Daily Task Checklist */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>Daily Checklist</Text>
+                  <Text style={styles.cardSubtitle}>
+                    {tasks.filter((t) => t.done).length}/{tasks.length} Completed
+                  </Text>
+                </View>
+
+                {tasks.map((task, idx) => (
+                  <TouchableOpacity
+                    key={task.id}
+                    style={[styles.taskRow, idx > 0 && styles.rowBorder]}
+                    onPress={() => toggleTask(task.id)}
+                    activeOpacity={0.7}
+                  >
+                    {task.done ? (
+                      <CheckCircle2 size={18} color={DT.color.success} strokeWidth={2.4} />
+                    ) : (
+                      <Circle size={18} color={DT.color.textMuted} strokeWidth={1.8} />
+                    )}
+                    <Text
+                      style={[
+                        styles.taskText,
+                        task.done && styles.taskTextDone,
+                      ]}
+                    >
+                      {task.text}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+
+                {/* Quick Add Task */}
+                <View style={styles.addTaskRow}>
+                  <TextInput
+                    style={styles.addTaskInput}
+                    placeholder="Add personal task or note..."
+                    placeholderTextColor={DT.color.textMuted}
+                    value={newTaskText}
+                    onChangeText={setNewTaskText}
+                    onSubmitEditing={addTask}
+                  />
+                  <TouchableOpacity
+                    style={styles.addTaskBtn}
+                    onPress={addTask}
+                    activeOpacity={0.7}
+                  >
+                    <Plus size={16} color="#FFFFFF" strokeWidth={2.4} />
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
-          );
-        })}
-      </View>
-
-      {/* ── Teacher Action Checklist ────────── */}
-      <View style={[styles.sectionHeader, { marginTop: DT.spacing.md }]}>
-        <CalendarCheck size={16} color={DT.color.primary} strokeWidth={2} />
-        <Text style={styles.sectionHeaderText}>Daily Academic Checklist</Text>
-      </View>
-
-      <View style={styles.checklistCard}>
-        {tasks.map((t) => (
-          <TouchableOpacity
-            key={t.id}
-            style={styles.taskRow}
-            onPress={() => toggleTask(t.id)}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.taskCheckbox, t.done && styles.taskCheckboxDone]}>
-              {t.done && <CheckCircle2 size={16} color={DT.color.success} strokeWidth={2.4} />}
-            </View>
-            <Text style={[styles.taskText, t.done && styles.taskTextDone]}>{t.text}</Text>
-          </TouchableOpacity>
-        ))}
-
-        {/* Add Task Input */}
-        <View style={styles.addTaskRow}>
-          <TextInput
-            style={styles.addTaskInput}
-            placeholder="Add personal preparation task..."
-            placeholderTextColor={DT.color.textMuted}
-            value={newTaskText}
-            onChangeText={setNewTaskText}
-          />
-          <TouchableOpacity style={styles.addTaskBtn} onPress={addTask} activeOpacity={0.7}>
-            <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </ScrollView>
+          </View>
+        </ResponsiveContainer>
+      </ScrollView>
+    </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DT.color.background },
-  content: { padding: DT.spacing.md, paddingBottom: 120 },
-
-  subHeader: { marginBottom: DT.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  sectionTitle: { ...DT.font.h1, color: DT.color.textPrimary, flexShrink: 1 },
-  dateBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: DT.color.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: DT.radius.full,
+  container: {
+    flex: 1,
+    backgroundColor: DT.color.background,
   },
-  dateBadgeText: { ...DT.font.labelSm, color: DT.color.primary, fontWeight: '700', fontSize: 10 },
-  subText: { ...DT.font.bodySm, color: DT.color.textSecondary, marginTop: 2 },
-
-  // Audit Banner
-  auditCard: {
+  content: {
+    padding: DT.spacing.md,
+    paddingBottom: 40,
+  },
+  header: {
+    marginBottom: DT.spacing.md,
+  },
+  sectionTitle: {
+    ...DT.font.h2,
+    color: DT.color.textPrimary,
+  },
+  subText: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    marginTop: 1,
+  },
+  submissionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
     backgroundColor: DT.color.surface,
     padding: DT.spacing.md,
-    borderRadius: DT.radius.xl,
+    borderRadius: DT.radius.lg,
     borderWidth: 1,
-    borderColor: DT.color.primaryBorder,
+    borderColor: DT.color.borderLight,
     marginBottom: DT.spacing.md,
+    gap: 12,
     ...DT.shadow.sm,
   },
-  auditIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DT.color.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
+  submissionInfo: {
+    flex: 1,
   },
-  auditTitle: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700' },
-  auditDesc: { ...DT.font.bodySm, color: DT.color.textSecondary, fontSize: 11, marginTop: 1 },
+  submissionTitle: {
+    ...DT.font.labelMd,
+    color: DT.color.textPrimary,
+    fontWeight: '700',
+  },
+  submissionSub: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
   submitPlanBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     backgroundColor: DT.color.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: DT.radius.md,
   },
-  submitPlanText: { ...DT.font.labelSm, color: '#FFFFFF', fontWeight: '700' },
-
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: DT.spacing.sm },
-  sectionHeaderText: { ...DT.font.labelMd, color: DT.color.textPrimary, fontWeight: '700', letterSpacing: 0.5 },
-
-  // Periods
-  periodsList: { gap: DT.spacing.sm, marginBottom: DT.spacing.md },
-  periodCard: {
+  submitPlanBtnDone: {
+    backgroundColor: DT.color.successBg,
+  },
+  submitPlanBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  submitPlanBtnTextDone: {
+    color: DT.color.success,
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  card: {
     backgroundColor: DT.color.surface,
     borderRadius: DT.radius.lg,
     padding: DT.spacing.md,
     borderWidth: 1,
     borderColor: DT.color.borderLight,
+    marginBottom: DT.spacing.md,
     ...DT.shadow.sm,
   },
-  periodCardCurrent: {
-    borderColor: DT.color.accent,
-    borderWidth: 1.5,
+  mainLayout: {
+    gap: DT.spacing.md,
   },
-  periodCardLeft: { flexDirection: 'row', gap: 10 },
-  periodStatusDot: { width: 8, height: 8, borderRadius: 4, marginTop: 4 },
-  periodHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  periodNumber: { ...DT.font.labelMd, color: DT.color.primary, fontWeight: '700' },
-  periodTime: { ...DT.font.bodySm, color: DT.color.textMuted, fontSize: 11 },
-  classPill: { backgroundColor: DT.color.surfaceDim, paddingHorizontal: 6, paddingVertical: 1, borderRadius: DT.radius.xs },
-  classPillText: { ...DT.font.labelSm, color: DT.color.textSecondary, fontSize: 10, fontWeight: '700' },
-  subjectText: { ...DT.font.h4, color: DT.color.textPrimary, marginTop: 2 },
-  topicText: { ...DT.font.bodySm, color: DT.color.textSecondary, marginTop: 2 },
-  roomText: { ...DT.font.labelSm, color: DT.color.textMuted, fontSize: 10, marginTop: 4 },
-
-  // Checklist
-  checklistCard: {
-    backgroundColor: DT.color.surface,
-    borderRadius: DT.radius.xl,
-    padding: DT.spacing.md,
-    borderWidth: 1,
-    borderColor: DT.color.borderLight,
-    ...DT.shadow.sm,
+  desktopLayout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  column: {
+    width: '100%',
+  },
+  desktopColumn: {
+    flex: 1,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: DT.spacing.sm,
+  },
+  cardTitle: {
+    ...DT.font.h4,
+    color: DT.color.textPrimary,
+  },
+  cardSubtitle: {
+    ...DT.font.labelSm,
+    color: DT.color.textMuted,
+  },
+  periodRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: DT.spacing.sm,
+    gap: 12,
+  },
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: DT.color.borderLight,
+  },
+  periodTimeCol: {
+    width: 90,
+  },
+  periodNum: {
+    ...DT.font.labelSm,
+    color: DT.color.textPrimary,
+    fontWeight: '700',
+  },
+  periodTime: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 10,
+    marginTop: 1,
+  },
+  periodDetails: {
+    flex: 1,
+  },
+  periodTopLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  periodClass: {
+    ...DT.font.labelSm,
+    color: DT.color.primary,
+    fontWeight: '700',
+  },
+  periodStatusBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: DT.radius.xs,
+  },
+  periodStatusText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  periodTopic: {
+    ...DT.font.bodySm,
+    color: DT.color.textPrimary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  periodRoom: {
+    ...DT.font.bodySm,
+    color: DT.color.textMuted,
+    fontSize: 11,
+    marginTop: 1,
   },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: DT.color.borderLight,
   },
-  taskCheckbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: DT.color.border,
-    justifyContent: 'center',
+  taskText: {
+    ...DT.font.bodySm,
+    color: DT.color.textPrimary,
+    flex: 1,
+  },
+  taskTextDone: {
+    color: DT.color.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  addTaskRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    marginTop: DT.spacing.sm,
+    paddingTop: DT.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: DT.color.borderLight,
   },
-  taskCheckboxDone: { borderColor: DT.color.success },
-  taskText: { ...DT.font.bodyMd, color: DT.color.textPrimary, flex: 1 },
-  taskTextDone: { color: DT.color.textMuted, textDecorationLine: 'line-through' },
-  addTaskRow: { flexDirection: 'row', gap: 8, marginTop: DT.spacing.md },
   addTaskInput: {
     flex: 1,
     backgroundColor: DT.color.surfaceDim,
     borderRadius: DT.radius.md,
-    paddingHorizontal: DT.spacing.md,
-    height: 42,
+    paddingHorizontal: DT.spacing.sm,
+    height: 38,
     ...DT.font.bodySm,
     color: DT.color.textPrimary,
+    borderWidth: 1,
+    borderColor: DT.color.border,
   },
   addTaskBtn: {
-    width: 42,
-    height: 42,
+    width: 38,
+    height: 38,
     borderRadius: DT.radius.md,
     backgroundColor: DT.color.primary,
     justifyContent: 'center',

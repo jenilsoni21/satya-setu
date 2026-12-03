@@ -39,16 +39,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Listen for auth state changes
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, sess) => {
+      (event, sess) => {
+        if (event === 'SIGNED_OUT' || !sess) {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          setRole(null);
+          return;
+        }
+
         setSession(sess);
-        setUser(sess?.user ?? null);
+        setUser(sess.user);
+        if (sess.user?.user_metadata?.role) {
+          setRole(sess.user.user_metadata.role as UserRole);
+        }
       }
     );
 
     // Check initial session
     supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      setSession(initialSession);
-      setUser(initialSession?.user ?? null);
+      if (initialSession?.user) {
+        setSession(initialSession);
+        setUser(initialSession.user);
+        if (initialSession.user.user_metadata?.role) {
+          setRole(initialSession.user.user_metadata.role as UserRole);
+        }
+      }
       setLoading(false);
     });
 
@@ -66,53 +82,73 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const fetchProfile = async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
 
-      if (!error && data) {
-        let profileData = { ...data } as UserProfile;
-        let needsDbSync = false;
+        if (!error && data) {
+          let profileData = { ...data } as UserProfile;
+          let needsDbSync = false;
 
-        // Ensure Admin name is Divyansh Kugasiya
-        if (
-          profileData.role === 'admin' &&
-          (!profileData.full_name ||
-            profileData.full_name.includes('Rameshwar') ||
-            profileData.full_name === 'Admin' ||
-            profileData.full_name === 'Principal')
-        ) {
-          profileData.full_name = 'Divyansh Kugasiya';
-          needsDbSync = true;
+          // Ensure Admin name is Divyansh Kugasiya
+          if (
+            profileData.role === 'admin' &&
+            (!profileData.full_name ||
+              profileData.full_name.includes('Rameshwar') ||
+              profileData.full_name === 'Admin' ||
+              profileData.full_name === 'Principal')
+          ) {
+            profileData.full_name = 'Divyansh Kugasiya';
+            needsDbSync = true;
+          }
+
+          // Ensure Staff name is Rajvi Zinzuvadiya
+          if (
+            profileData.role === 'staff' &&
+            (!profileData.full_name ||
+              profileData.full_name.includes('Sunita') ||
+              profileData.full_name === 'Teacher' ||
+              profileData.full_name === 'Faculty')
+          ) {
+            profileData.full_name = 'Rajvi Zinzuvadiya';
+            needsDbSync = true;
+          }
+
+          if (needsDbSync) {
+            supabase
+              .from('profiles')
+              .update({ full_name: profileData.full_name })
+              .eq('id', user.id)
+              .then(() => {});
+          }
+
+          setProfile(profileData);
+          if (profileData.role) {
+            setRole(profileData.role as UserRole);
+          }
+        } else {
+          // If profile table query fails, fallback to user_metadata rather than kicking out user
+          const fallbackRole = (user.user_metadata?.role as UserRole) || 'staff';
+          setRole(fallbackRole);
+          setProfile((prev) => prev ?? {
+            id: user.id,
+            full_name: user.user_metadata?.full_name || 'Staff Member',
+            email: user.email || '',
+            role: fallbackRole,
+            employee_code: user.user_metadata?.employee_code || '',
+            department: user.user_metadata?.department || null,
+            designation: user.user_metadata?.designation || null,
+            avatar_url: null,
+            is_active: true,
+          });
         }
-
-        // Ensure Staff name is Rajvi Zinzuvadiya
-        if (
-          profileData.role === 'staff' &&
-          (!profileData.full_name ||
-            profileData.full_name.includes('Sunita') ||
-            profileData.full_name === 'Teacher' ||
-            profileData.full_name === 'Faculty')
-        ) {
-          profileData.full_name = 'Rajvi Zinzuvadiya';
-          needsDbSync = true;
-        }
-
-        if (needsDbSync) {
-          supabase
-            .from('profiles')
-            .update({ full_name: profileData.full_name })
-            .eq('id', user.id)
-            .then(() => {});
-        }
-
-        setProfile(profileData);
-        setRole(profileData.role as UserRole);
-      } else {
-        setProfile(null);
-        setRole(null);
+      } catch (err) {
+        console.warn('Profile fetch exception, preserving metadata:', err);
+        const fallbackRole = (user.user_metadata?.role as UserRole) || 'staff';
+        setRole(fallbackRole);
       }
     };
 
@@ -121,21 +157,51 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signIn = async (identifier: string, password: string) => {
     setLoading(true);
-    let emailToUse = identifier.trim();
+    try {
+      let emailToUse = identifier.trim();
 
-    // If staff/admin typed their Employee ID (e.g. SSPS-4089), resolve to registered email
-    if (!emailToUse.includes('@')) {
-      const { data: resolvedEmail } = await supabase.rpc('get_email_by_employee_code', {
-        p_code: emailToUse,
-      });
-      if (resolvedEmail) {
-        emailToUse = resolvedEmail;
+      // If staff/admin typed their Employee ID (e.g. SSP-ADM-001), resolve to registered email
+      if (!emailToUse.includes('@')) {
+        const { data: resolvedEmail } = await supabase.rpc('get_email_by_employee_code', {
+          p_code: emailToUse,
+        });
+        if (resolvedEmail) {
+          emailToUse = resolvedEmail;
+        }
       }
-    }
 
-    const { error } = await supabase.auth.signInWithPassword({ email: emailToUse, password });
-    setLoading(false);
-    return { error };
+      const { data, error } = await supabase.auth.signInWithPassword({ email: emailToUse, password });
+      if (error) {
+        setLoading(false);
+        return { error };
+      }
+
+      if (data?.session && data?.user) {
+        setSession(data.session);
+        setUser(data.user);
+        const userMeta = data.user.user_metadata;
+        const initialRole = (userMeta?.role as UserRole) || 'staff';
+        setRole(initialRole);
+        if (userMeta?.full_name) {
+          setProfile({
+            id: data.user.id,
+            full_name: userMeta.full_name,
+            email: data.user.email || emailToUse,
+            role: initialRole,
+            employee_code: userMeta.employee_code || '',
+            department: userMeta.department || null,
+            designation: userMeta.designation || null,
+            avatar_url: null,
+            is_active: true,
+          });
+        }
+      }
+      setLoading(false);
+      return { error: null };
+    } catch (err: any) {
+      setLoading(false);
+      return { error: err };
+    }
   };
 
   const signOut = async () => {

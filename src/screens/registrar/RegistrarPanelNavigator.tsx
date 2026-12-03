@@ -1,11 +1,10 @@
 /**
- * RegistrarPanelNavigator — Persistent Navigation Shell for Registrar / Kiosk Gate Portal
+ * RegistrarPanelNavigator — Persistent Navigation Shell for Gate Kiosk Portal
  *
  * Provides:
- * • TopBar for Mobile & Tablet (Responsive, Dark Theme #0b1c30 matching Kiosk)
+ * • TopBar for Mobile & Tablet (Responsive, Dark Theme #07101d)
  * • Persistent BottomBar with 4 core kiosk tabs:
  *   [ Terminal | Live Logs | Staff Roster | Console ]
- * • Seamless tab switching while retaining gate telemetry and state
  */
 
 import React, { useState } from 'react';
@@ -17,7 +16,6 @@ import {
   Users,
   ShieldCheck,
 } from 'lucide-react-native';
-import { DesignTokens as DT } from '@/constants/design-tokens';
 import TopBar from '@/components/navigation/TopBar';
 import BottomBar, { TabItem } from '@/components/navigation/BottomBar';
 
@@ -34,16 +32,16 @@ export default function RegistrarPanelNavigator() {
 
   const tabs: TabItem[] = [
     { key: 'terminal', label: 'Terminal', Icon: Camera },
-    { key: 'logs', label: 'Live Logs', Icon: History, badge: 'LIVE' },
+    { key: 'logs', label: 'Live Logs', Icon: History },
     { key: 'roster', label: 'Staff Roster', Icon: Users },
     { key: 'console', label: 'Console', Icon: ShieldCheck },
   ];
 
   const tabletTabs = [
-    { key: 'terminal', label: 'Biometric Scanner' },
+    { key: 'terminal', label: 'Gate Terminal' },
     { key: 'logs', label: 'Transit Stream' },
     { key: 'roster', label: 'Campus Headcount' },
-    { key: 'console', label: 'Kiosk Diagnostics' },
+    { key: 'console', label: 'Diagnostics' },
   ];
 
   const renderActiveScreen = () => {
@@ -61,9 +59,9 @@ export default function RegistrarPanelNavigator() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* ── Persistent Dark TopBar (Mobile & Tablet) ──── */}
+      {/* ── Persistent Dark TopBar ──── */}
       <TopBar
-        title="MAIN GATE 01 BIOMETRIC TERMINAL"
+        title="Gate 01 Biometric Terminal"
         roleBadge="KIOSK"
         activeTab={activeTab}
         onTabChange={(t) => setActiveTab(t as RegistrarTab)}
@@ -85,7 +83,6 @@ export default function RegistrarPanelNavigator() {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
@@ -93,6 +90,6 @@ const styles = StyleSheet.create({
   },
   screenContainer: {
     flex: 1,
-    backgroundColor: '#0b1c30',
+    backgroundColor: '#07101d',
   },
 });

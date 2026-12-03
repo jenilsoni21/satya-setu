@@ -1,11 +1,12 @@
 /**
- * BottomBar — Institutional Bottom Navigation Bar
+ * BottomBar — Responsive Institutional Bottom Navigation Bar
  *
- * Displays a persistent, tactile navigation bar across all panels:
+ * Displays a tactile navigation bar:
  * • Vector icons with active status pill/dot
  * • Safe area bottom insets
  * • Support for notification badges
  * • Support for light (Admin/Staff) and dark (Registrar Kiosk) themes
+ * • Hidden or docked on wide tablet & desktop screens where TopBar tabs handle navigation
  */
 
 import React from 'react';
@@ -14,10 +15,10 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DesignTokens as DT } from '@/constants/design-tokens';
+import { useResponsive } from '@/hooks/useResponsive';
 
 export interface TabItem {
   key: string;
@@ -40,17 +41,23 @@ export default function BottomBar({
   isDarkTheme = false,
 }: BottomBarProps) {
   const insets = useSafeAreaInsets();
+  const { isDesktop, isTablet, isSmallMobile, maxContentWidth } = useResponsive();
   const themeStyles = isDarkTheme ? darkStyles : lightStyles;
+
+  // On wide desktop screens where TopBar tabs are active, hide redundant bottom bar to maximize workspace
+  if (isDesktop) {
+    return null;
+  }
 
   return (
     <View
       style={[
-        styles.container,
+        styles.outerContainer,
         themeStyles.container,
         { paddingBottom: Math.max(insets.bottom, 8) },
       ]}
     >
-      <View style={styles.tabsRow}>
+      <View style={[styles.tabsRow, { maxWidth: maxContentWidth }]}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           const TabIcon = tab.Icon;
@@ -65,7 +72,7 @@ export default function BottomBar({
           return (
             <TouchableOpacity
               key={tab.key}
-              style={styles.tabButton}
+              style={[styles.tabButton, isSmallMobile && styles.tabButtonSmall]}
               onPress={() => onTabPress(tab.key)}
               activeOpacity={0.7}
             >
@@ -75,7 +82,7 @@ export default function BottomBar({
                   isActive && (isDarkTheme ? darkStyles.iconWrapperActive : lightStyles.iconWrapperActive),
                 ]}
               >
-                <TabIcon size={20} color={iconColor} strokeWidth={isActive ? 2.4 : 1.8} />
+                <TabIcon size={isSmallMobile ? 18 : 20} color={iconColor} strokeWidth={isActive ? 2.4 : 1.8} />
                 {tab.badge !== undefined && (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{tab.badge}</Text>
@@ -85,6 +92,7 @@ export default function BottomBar({
               <Text
                 style={[
                   styles.tabLabel,
+                  isSmallMobile && styles.tabLabelSmall,
                   isActive
                     ? isDarkTheme
                       ? darkStyles.tabLabelActive
@@ -105,30 +113,31 @@ export default function BottomBar({
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: {
+  outerContainer: {
+    width: '100%',
+    alignItems: 'center',
     borderTopWidth: 1,
-    paddingTop: 6,
-    ...DT.shadow.modal,
-    zIndex: 50,
+    paddingTop: 8,
   },
   tabsRow: {
+    width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    maxWidth: 600,
-    width: '100%',
-    alignSelf: 'center',
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 2,
+    minHeight: 44, // Touch target guideline
+  },
+  tabButtonSmall: {
+    minHeight: 40,
   },
   iconWrapper: {
-    width: 36,
+    width: 38,
     height: 28,
     borderRadius: 14,
     justifyContent: 'center',
@@ -136,26 +145,30 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 2,
   },
+  tabLabel: {
+    ...DT.font.labelSm,
+    fontSize: 10,
+    marginTop: 1,
+  },
+  tabLabelSmall: {
+    fontSize: 9,
+  },
   badge: {
     position: 'absolute',
     top: -2,
     right: 2,
     backgroundColor: DT.color.danger,
-    borderRadius: 9,
+    borderRadius: 8,
     minWidth: 16,
     height: 16,
-    paddingHorizontal: 4,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 4,
   },
   badgeText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontWeight: '700',
-  },
-  tabLabel: {
-    fontSize: 10,
-    letterSpacing: 0.2,
+    fontWeight: '800',
   },
 });
 
@@ -172,7 +185,7 @@ const lightStyles = StyleSheet.create({
     fontWeight: '700',
   },
   tabLabelInactive: {
-    color: DT.color.textSecondary,
+    color: DT.color.textMuted,
     fontWeight: '500',
   },
 });
@@ -180,10 +193,10 @@ const lightStyles = StyleSheet.create({
 const darkStyles = StyleSheet.create({
   container: {
     backgroundColor: '#0F172A',
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: '#1E293B',
   },
   iconWrapperActive: {
-    backgroundColor: 'rgba(100, 255, 218, 0.15)',
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
   },
   tabLabelActive: {
     color: DT.color.accent,

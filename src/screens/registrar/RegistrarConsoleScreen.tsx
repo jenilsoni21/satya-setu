@@ -1,11 +1,10 @@
 /**
  * RegistrarConsoleScreen — Terminal Hardware Diagnostics & Kiosk System Controls
  *
- * Dedicated gate registrar module:
- * • Hardware Telemetry Diagnostics (Terminal A, B, C, Latency, FPS, Lux)
- * • Edge Offline Cache Sync status (Safe local caching for Wi-Fi drops)
- * • Optical Sensor Sensitivity & Liveness Anti-Spoofing settings
- * • Terminal Lock & Session Sign Out
+ * Modern minimalist gate diagnostics:
+ * • Terminal Sensor Array Status (Terminal A, B, C, Latency, FPS)
+ * • Edge Offline Cache Sync status
+ * • Clean hardware status indicators
  */
 
 import React, { useState } from 'react';
@@ -18,194 +17,295 @@ import {
   Switch,
 } from 'react-native';
 import {
-  SlidersHorizontal,
   Cpu,
-  Camera,
-  Radio,
-  CloudOff,
   Cloud,
   CheckCircle2,
-  Lock,
-  LogOut,
-  ShieldCheck,
   RefreshCw,
+  Camera,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
-import { useAuth } from '@/lib/AuthProvider';
+import { useResponsive } from '@/hooks/useResponsive';
+import ResponsiveContainer from '@/components/responsive/ResponsiveContainer';
 
 export default function RegistrarConsoleScreen() {
-  const { signOut } = useAuth();
+  const { isTabletOrDesktop } = useResponsive();
   const [livenessCheck, setLivenessCheck] = useState(true);
   const [autoIlluminator, setAutoIlluminator] = useState(true);
-  const [offlineSync, setOfflineSync] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleForceSync = () => {
+    setIsSyncing(true);
+    setTimeout(() => setIsSyncing(false), 1200);
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* ── Subheader ──────────────────────── */}
-      <View style={styles.subHeader}>
-        <View style={styles.titleRow}>
-          <Text style={styles.sectionTitle}>Registrar Hardware Console</Text>
-          <View style={styles.healthBadge}>
-            <CheckCircle2 size={12} color="#64FFDA" />
-            <Text style={styles.healthBadgeText}>3 / 3 Terminals Active</Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer maxWidth={960}>
+          {/* ── Subheader ──────────────────────── */}
+          <View style={styles.header}>
+            <Text style={styles.sectionTitle}>Terminal Diagnostics</Text>
+            <Text style={styles.subText}>Hardware sensors, edge sync & terminal health</Text>
           </View>
-        </View>
-        <Text style={styles.subText}>Optical sensor calibrations, edge cache sync & hardware diagnostics</Text>
-      </View>
 
-      {/* ── Active Hardware Terminals ───────── */}
-      <View style={styles.sectionCard}>
-        <View style={styles.cardHeader}>
-          <Cpu size={16} color={DT.color.accent} />
-          <Text style={styles.cardTitle}>Terminal Sensor Array Status</Text>
-        </View>
+          {/* Responsive Layout: 2 columns on tablet/desktop, 1 column on mobile */}
+          <View style={[styles.mainLayout, isTabletOrDesktop && styles.desktopLayout]}>
+            {/* Left Column: Active Hardware Terminals */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Cpu size={16} color={DT.color.accent} />
+                  <Text style={styles.cardTitle}>Terminal Sensor Status</Text>
+                </View>
 
-        {[
-          { name: 'Terminal A (Gate 01 Primary)', spec: 'FHD Optical • 60 FPS • Latency 42ms', lux: '420 Lux (Optimal)', status: 'Online' },
-          { name: 'Terminal B (Gate 02 Staff Vestibule)', spec: 'Dual Optical • 58 FPS • Latency 46ms', lux: '390 Lux (Good)', status: 'Online' },
-          { name: 'Terminal C (Registrar Standby)', spec: 'USB Optical Fallback Standby', lux: 'Ambient Indoor', status: 'Standby' },
-        ].map((t, idx) => (
-          <View key={idx} style={styles.terminalRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.termName}>{t.name}</Text>
-              <Text style={styles.termSpec}>{t.spec}</Text>
-              <Text style={styles.termLux}>{t.lux}</Text>
+                {[
+                  { name: 'Terminal Gate 01 (Main Kiosk)', spec: '60 FPS • Latency 42ms', status: 'Online' },
+                  { name: 'Terminal Gate 02 (Staff Vestibule)', spec: '58 FPS • Latency 46ms', status: 'Online' },
+                  { name: 'Terminal Standby Desk', spec: 'Manual Fallback', status: 'Standby' },
+                ].map((t, idx) => (
+                  <View key={idx} style={[styles.terminalRow, idx > 0 && styles.rowBorder]}>
+                    <View style={styles.termInfo}>
+                      <Text style={styles.termName}>{t.name}</Text>
+                      <Text style={styles.termSpec}>{t.spec}</Text>
+                    </View>
+                    <View style={[styles.statusPill, t.status === 'Online' ? styles.statusOnline : styles.statusStandby]}>
+                      <View style={[styles.statusDot, t.status === 'Online' ? { backgroundColor: '#64FFDA' } : { backgroundColor: DT.color.warning }]} />
+                      <Text style={[styles.statusText, t.status === 'Online' ? { color: '#64FFDA' } : { color: DT.color.warning }]}>
+                        {t.status}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
             </View>
-            <View style={[styles.statusPill, t.status === 'Online' ? styles.statusOnline : styles.statusStandby]}>
-              <View style={[styles.statusDot, t.status === 'Online' ? { backgroundColor: '#64FFDA' } : { backgroundColor: DT.color.warning }]} />
-              <Text style={[styles.statusText, t.status === 'Online' ? { color: '#64FFDA' } : { color: DT.color.warning }]}>
-                {t.status}
-              </Text>
+
+            {/* Right Column: Database Sync & Sensor Calibration */}
+            <View style={[styles.column, isTabletOrDesktop && styles.desktopColumn]}>
+              {/* ── Edge Cache & PostgreSQL Sync ─────────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Cloud size={16} color="#60A5FA" />
+                  <Text style={styles.cardTitle}>Local PostgreSQL Sync</Text>
+                </View>
+
+                <View style={styles.cacheRow}>
+                  <View style={styles.cacheInfo}>
+                    <Text style={styles.cacheTitle}>PostgreSQL 16 Connected</Text>
+                    <Text style={styles.cacheSub}>Local biometric engine on port 5433</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.syncBtn}
+                    onPress={handleForceSync}
+                    disabled={isSyncing}
+                    activeOpacity={0.8}
+                  >
+                    <RefreshCw size={13} color="#0B132B" strokeWidth={2.2} />
+                    <Text style={styles.syncBtnText}>{isSyncing ? 'Syncing...' : 'Sync Now'}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* ── Calibration Toggles ─────────────── */}
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Camera size={16} color={DT.color.accent} />
+                  <Text style={styles.cardTitle}>Sensor Calibration</Text>
+                </View>
+
+                <View style={styles.toggleRow}>
+                  <View style={styles.toggleTextGroup}>
+                    <Text style={styles.toggleTitle}>Anti-Spoofing Liveness</Text>
+                    <Text style={styles.toggleSub}>Dynamic challenge for natural presence</Text>
+                  </View>
+                  <Switch
+                    value={livenessCheck}
+                    onValueChange={setLivenessCheck}
+                    trackColor={{ true: DT.color.accent, false: '#1D3557' }}
+                  />
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.toggleRow}>
+                  <View style={styles.toggleTextGroup}>
+                    <Text style={styles.toggleTitle}>Auto-Illumination</Text>
+                    <Text style={styles.toggleSub}>Activate floodlight when ambient lux is low</Text>
+                  </View>
+                  <Switch
+                    value={autoIlluminator}
+                    onValueChange={setAutoIlluminator}
+                    trackColor={{ true: DT.color.accent, false: '#1D3557' }}
+                  />
+                </View>
+              </View>
             </View>
           </View>
-        ))}
-      </View>
-
-      {/* ── Edge Cache & Cloud Sync ─────────── */}
-      <View style={styles.sectionCard}>
-        <View style={styles.cardHeader}>
-          <Cloud size={16} color="#60A5FA" />
-          <Text style={styles.cardTitle}>Edge Offline Cache & Supabase Sync</Text>
-        </View>
-
-        <View style={styles.cacheRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cacheTitle}>Cloud Connection Live</Text>
-            <Text style={styles.cacheSub}>0 pending offline transit records in edge queue</Text>
-          </View>
-          <TouchableOpacity style={styles.syncBtn} activeOpacity={0.7}>
-            <RefreshCw size={13} color="#0B132B" strokeWidth={2.2} />
-            <Text style={styles.syncBtnText}>Force Sync</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── Optical Calibration Toggles ─────── */}
-      <View style={styles.sectionCard}>
-        <View style={styles.cardHeader}>
-          <Camera size={16} color={DT.color.accent} />
-          <Text style={styles.cardTitle}>Optical Sensor Sensitivity Calibration</Text>
-        </View>
-
-        <View style={styles.toggleRow}>
-          <View style={{ flex: 1, paddingRight: DT.spacing.sm }}>
-            <Text style={styles.toggleTitle}>Anti-Spoofing Liveness Detection</Text>
-            <Text style={styles.toggleSub}>Prevents photo/screen spoofing via dynamic 3D blink checks</Text>
-          </View>
-          <Switch
-            value={livenessCheck}
-            onValueChange={setLivenessCheck}
-            trackColor={{ true: DT.color.accent, false: '#1D3557' }}
-          />
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.toggleRow}>
-          <View style={{ flex: 1, paddingRight: DT.spacing.sm }}>
-            <Text style={styles.toggleTitle}>Auto-Illuminator Floodlight</Text>
-            <Text style={styles.toggleSub}>Automatically activate LED halo when ambient lux drops below 300</Text>
-          </View>
-          <Switch
-            value={autoIlluminator}
-            onValueChange={setAutoIlluminator}
-            trackColor={{ true: DT.color.accent, false: '#1D3557' }}
-          />
-        </View>
-      </View>
-
-      {/* ── Terminal Sign Out ────────────────── */}
-      <TouchableOpacity style={styles.signOutBtn} onPress={signOut} activeOpacity={0.7}>
-        <LogOut size={16} color="#F87171" strokeWidth={2} />
-        <Text style={styles.signOutText}>Sign Out Gate Terminal Desk</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        </ResponsiveContainer>
+      </ScrollView>
+    </View>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B132B' },
-  content: { padding: DT.spacing.md, paddingBottom: 32 },
-
-  subHeader: { marginBottom: DT.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  sectionTitle: { ...DT.font.h1, color: '#FFFFFF' },
-  healthBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(100, 255, 218, 0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: DT.radius.full },
-  healthBadgeText: { ...DT.font.labelSm, color: DT.color.accent, fontSize: 10, fontWeight: '700' },
-  subText: { ...DT.font.bodySm, color: '#8892B0', marginTop: 2 },
-
-  sectionCard: {
-    backgroundColor: '#112240',
-    borderRadius: DT.radius.xl,
+  container: {
+    flex: 1,
+    backgroundColor: '#07101d',
+  },
+  content: {
     padding: DT.spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    paddingBottom: 40,
+  },
+  header: {
     marginBottom: DT.spacing.md,
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: DT.spacing.md },
-  cardTitle: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '700' },
-
+  sectionTitle: {
+    ...DT.font.h2,
+    color: '#FFFFFF',
+  },
+  subText: {
+    ...DT.font.bodySm,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  card: {
+    backgroundColor: '#0b1c30',
+    borderRadius: DT.radius.lg,
+    padding: DT.spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginBottom: DT.spacing.md,
+  },
+  mainLayout: {
+    gap: DT.spacing.md,
+  },
+  desktopLayout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  column: {
+    width: '100%',
+  },
+  desktopColumn: {
+    flex: 1,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: DT.spacing.md,
+    paddingBottom: DT.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  cardTitle: {
+    ...DT.font.h4,
+    color: '#FFFFFF',
+  },
   terminalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: DT.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
-  termName: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '700' },
-  termSpec: { ...DT.font.bodySm, color: '#8892B0', fontSize: 11, marginTop: 1 },
-  termLux: { ...DT.font.labelSm, color: DT.color.accent, fontSize: 10, marginTop: 2 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: DT.radius.xs },
-  statusOnline: { backgroundColor: 'rgba(100, 255, 218, 0.15)' },
-  statusStandby: { backgroundColor: 'rgba(217, 119, 6, 0.15)' },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { ...DT.font.labelSm, fontSize: 10, fontWeight: '800' },
-
-  cacheRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cacheTitle: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '700' },
-  cacheSub: { ...DT.font.bodySm, color: '#8892B0', fontSize: 11, marginTop: 2 },
-  syncBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: DT.color.accent, paddingHorizontal: 10, paddingVertical: 6, borderRadius: DT.radius.md },
-  syncBtnText: { ...DT.font.labelSm, color: '#0B132B', fontWeight: '800' },
-
-  toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: DT.spacing.xs },
-  toggleTitle: { ...DT.font.labelMd, color: '#FFFFFF', fontWeight: '600' },
-  toggleSub: { ...DT.font.bodySm, color: '#8892B0', fontSize: 11, marginTop: 2 },
-  divider: { height: 1, backgroundColor: 'rgba(255, 255, 255, 0.06)', marginVertical: DT.spacing.sm },
-
-  signOutBtn: {
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  termInfo: {
+    flex: 1,
+  },
+  termName: {
+    ...DT.font.labelMd,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  termSpec: {
+    ...DT.font.bodySm,
+    color: '#8892B0',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#112240',
-    paddingVertical: 14,
-    borderRadius: DT.radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.25)',
-    marginTop: DT.spacing.xs,
-    marginBottom: DT.spacing.xl,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: DT.radius.xs,
   },
-  signOutText: { ...DT.font.labelMd, color: '#F87171', fontWeight: '700' },
+  statusOnline: {
+    backgroundColor: 'rgba(100, 255, 218, 0.15)',
+  },
+  statusStandby: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    ...DT.font.labelSm,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  cacheRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cacheInfo: {
+    flex: 1,
+  },
+  cacheTitle: {
+    ...DT.font.labelMd,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  cacheSub: {
+    ...DT.font.bodySm,
+    color: '#8892B0',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  syncBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: DT.color.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: DT.radius.md,
+  },
+  syncBtnText: {
+    color: '#0B132B',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: DT.spacing.xs,
+  },
+  toggleTextGroup: {
+    flex: 1,
+    paddingRight: DT.spacing.sm,
+  },
+  toggleTitle: {
+    ...DT.font.labelMd,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  toggleSub: {
+    ...DT.font.bodySm,
+    color: '#8892B0',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginVertical: DT.spacing.sm,
+  },
 });

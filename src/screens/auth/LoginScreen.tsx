@@ -1,13 +1,9 @@
 /**
- * LoginScreen — Satya Setu Staff Portal
- *
- * Institutional grade professional login interface:
- * • School crest / academic emblem with shield & graduation cap
- * • Role tabs: Staff | Admin | Gate Kiosk with Lucide vector icons
- * • Verified credentials input with key & lock icons
- * • Remember device toggle with custom check vector
- * • Primary CTA button with directional arrow
- * • Official compliance & security badges (CBSE, SSL 256-bit)
+ * LoginScreen — Satya Setu Institutional Portal
+ * Fully responsive for Mobile, Tablet & Desktop:
+ * • Mobile: Distraction-free, single-column touch-friendly form
+ * • Tablet & Desktop: Institutional 2-column hero + form layout
+ * • Keyboard avoidance and safe area insets
  */
 
 import React, { useState } from 'react';
@@ -25,27 +21,24 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  GraduationCap,
-  Shield,
-  ShieldCheck,
-  User,
   KeyRound,
   Lock,
   Eye,
   EyeOff,
   Check,
   AlertCircle,
-  Fingerprint,
-  Smartphone,
-  Camera,
   ArrowRight,
-  Headphones,
+  ShieldCheck,
+  GraduationCap,
 } from 'lucide-react-native';
 import { DesignTokens as DT } from '@/constants/design-tokens';
 import { useAuth } from '@/lib/AuthProvider';
+import { useResponsive } from '@/hooks/useResponsive';
 
 export default function LoginScreen() {
   const { signIn, loading } = useAuth();
+  const { isSmallMobile, isMobile, isTabletOrDesktop, isLandscape, width, screenPadding } = useResponsive();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,17 +47,18 @@ export default function LoginScreen() {
 
   const handleSignIn = async () => {
     if (!email.trim() || !password.trim()) {
-      setError('Please enter your credentials');
+      setError('Please enter your Staff ID / Email and password.');
       return;
     }
     setError(null);
     const { error: authError } = await signIn(email.trim(), password);
     if (authError) {
-      setError('Invalid credentials. Please verify your ID and password.');
+      const errMsg = authError.message || authError.error_description || 'Invalid credentials. Please verify your ID and password.';
+      setError(errMsg);
     }
   };
 
-
+  const showTwoColumn = isTabletOrDesktop && (isLandscape || width >= 860);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -73,327 +67,370 @@ export default function LoginScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: screenPadding },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* ── Header / Emblem ──────────────────── */}
-          <View style={styles.headerSection}>
-            <View style={styles.logoContainer}>
-              <Image
-                source={require('../../../assets/images/logo.png')}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-              <View style={styles.logoBadge}>
-                <Check size={12} color="#FFFFFF" strokeWidth={3} />
-              </View>
-            </View>
-
-            <View style={styles.brandTagPill}>
-              <Shield size={12} color={DT.color.primary} strokeWidth={2.2} />
-              <Text style={styles.brandTag}>ACADEMIC GOVERNANCE PORTAL</Text>
-            </View>
-            <Text style={styles.brandTitle}>SATYA SETU</Text>
-            <Text style={styles.brandSubtitle}>
-              Shree Satya Prakash School • Faculty Portal
-            </Text>
-          </View>
-
-
-
-          {/* ── Login Card ─────────────────────── */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={{ flex: 1, paddingRight: DT.spacing.sm }}>
-                <Text style={styles.cardTitle}>Staff & Admin Sign In</Text>
-                <Text style={styles.cardSubtitle}>Enter your staff ID or email to access the portal</Text>
-              </View>
-              <View style={styles.cardIcon}>
-                <User size={20} color={DT.color.primary} strokeWidth={2} />
-              </View>
-            </View>
-
-            {/* Staff ID / Email */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>
-                Staff ID or Email <Text style={styles.required}>*</Text>
-              </Text>
-              <View style={styles.inputWrapper}>
-                <View style={styles.inputIconContainer}>
-                  <KeyRound size={18} color={DT.color.textMuted} strokeWidth={1.8} />
-                </View>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. SSPS-4089 or faculty email"
-                  placeholderTextColor={DT.color.textMuted}
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoCorrect={false}
+          <View style={[styles.mainLayout, showTwoColumn && styles.mainLayoutTwoColumn]}>
+            {/* ── Institutional Hero (Visible on all, expanded on Tablet/Desktop) ──── */}
+            <View style={[styles.heroSection, showTwoColumn && styles.heroSectionDesktop]}>
+              <View style={styles.logoContainer}>
+                <Image
+                  source={require('../../../assets/images/logo.png')}
+                  style={[styles.logoImage, showTwoColumn && styles.logoImageLarge]}
+                  resizeMode="contain"
                 />
               </View>
-            </View>
-
-            {/* Password */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>
-                Security PIN / Password <Text style={styles.required}>*</Text>
+              <Text style={[styles.brandTitle, showTwoColumn && styles.brandTitleLarge]}>
+                SATYA SETU
               </Text>
-              <View style={styles.inputWrapper}>
-                <View style={styles.inputIconContainer}>
-                  <Lock size={18} color={DT.color.textMuted} strokeWidth={1.8} />
-                </View>
-                <TextInput
-                  style={[styles.input, { flex: 1 }]}
-                  placeholder="Enter school portal password"
-                  placeholderTextColor={DT.color.textMuted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeBtn}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                  {showPassword ? (
-                    <EyeOff size={18} color={DT.color.textMuted} strokeWidth={1.8} />
-                  ) : (
-                    <Eye size={18} color={DT.color.textMuted} strokeWidth={1.8} />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
+              <Text style={styles.brandSubtitle}>
+                Shree Satya Prakash School
+              </Text>
+              <Text style={styles.portalTag}>Academic & Staff Portal</Text>
 
-            {/* Remember + Forgot PIN */}
-            <View style={styles.row}>
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setRememberDevice(!rememberDevice)}
-                activeOpacity={0.7}
-              >
-                <View
-                  style={[
-                    styles.checkbox,
-                    rememberDevice && styles.checkboxChecked,
-                  ]}
-                >
-                  {rememberDevice && (
-                    <Check size={11} color="#FFFFFF" strokeWidth={3} />
-                  )}
-                </View>
-                <Text style={styles.checkboxLabel}>Remember this device</Text>
-              </TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.7}>
-                <Text style={styles.forgotText}>Forgot PIN?</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Error Message */}
-            {error && (
-              <View style={styles.errorBox}>
-                <AlertCircle size={16} color={DT.color.danger} strokeWidth={2} />
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
-
-            {/* Sign In Button */}
-            <TouchableOpacity
-              style={[styles.signInBtn, loading && { opacity: 0.7 }]}
-              onPress={handleSignIn}
-              disabled={loading}
-              activeOpacity={0.85}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <View style={styles.btnContentRow}>
-                  <Text style={styles.signInBtnText}>Sign In to Portal</Text>
-                  <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.2} />
+              {showTwoColumn && (
+                <View style={styles.institutionalMeta}>
+                  <View style={styles.metaRow}>
+                    <ShieldCheck size={16} color={DT.color.primary} />
+                    <Text style={styles.metaText}>AI Biometric Facial Recognition</Text>
+                  </View>
+                  <View style={styles.metaRow}>
+                    <GraduationCap size={16} color={DT.color.primary} />
+                    <Text style={styles.metaText}>Integrated CBSE Academic System</Text>
+                  </View>
                 </View>
               )}
-            </TouchableOpacity>
-
-            {/* Divider */}
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>OR SIGN IN WITH</Text>
-              <View style={styles.dividerLine} />
             </View>
 
-            {/* Alternative auth buttons */}
-            <View style={styles.altAuthRow}>
-              <TouchableOpacity style={styles.altAuthBtn} activeOpacity={0.7}>
-                <Fingerprint size={16} color={DT.color.primary} strokeWidth={2} />
-                <Text style={styles.altAuthBtnText}>Biometric / Face</Text>
+            {/* ── Login Form Card ─────────────────── */}
+            <View style={[styles.card, showTwoColumn && styles.cardDesktop]}>
+              <Text style={styles.formTitle}>Sign In</Text>
+              <Text style={styles.formSubtitle}>Enter your staff credentials to continue</Text>
+
+              {/* Quick Dev Autofill Buttons */}
+              <View style={styles.demoFillContainer}>
+                <Text style={styles.demoFillLabel}>Quick Test Roles:</Text>
+                <View style={styles.demoFillRow}>
+                  <TouchableOpacity
+                    style={[styles.demoFillBtn, email.toLowerCase().includes('admin') && styles.demoFillBtnActive]}
+                    onPress={() => {
+                      setEmail('admin@satyasetu.edu');
+                      setPassword('Admin@123');
+                      setError(null);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.demoFillBtnText, email.toLowerCase().includes('admin') && styles.demoFillBtnTextActive]}>
+                      Admin
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.demoFillBtn, (email.toLowerCase().includes('staff') || email.toLowerCase().includes('sunita') || email.toLowerCase().includes('rajvi')) && styles.demoFillBtnActive]}
+                    onPress={() => {
+                      setEmail('staff@satyasetu.edu');
+                      setPassword('Staff@123');
+                      setError(null);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.demoFillBtnText, (email.toLowerCase().includes('staff') || email.toLowerCase().includes('sunita') || email.toLowerCase().includes('rajvi')) && styles.demoFillBtnTextActive]}>
+                      Staff
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.demoFillBtn, (email.toLowerCase().includes('registrar') || email.toLowerCase().includes('gate')) && styles.demoFillBtnActive]}
+                    onPress={() => {
+                      setEmail('registrar@satyasetu.edu');
+                      setPassword('Registrar@123');
+                      setError(null);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.demoFillBtnText, (email.toLowerCase().includes('registrar') || email.toLowerCase().includes('gate')) && styles.demoFillBtnTextActive]}>
+                      Registrar
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Staff ID / Email Field */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Staff ID or Email</Text>
+                <View style={styles.inputWrapper}>
+                  <KeyRound size={18} color={DT.color.textMuted} strokeWidth={1.8} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g. SSP-ADM-001 or email"
+                    placeholderTextColor={DT.color.textMuted}
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    autoCorrect={false}
+                  />
+                </View>
+              </View>
+
+              {/* Password Field */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Password</Text>
+                <View style={styles.inputWrapper}>
+                  <Lock size={18} color={DT.color.textMuted} strokeWidth={1.8} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter your password"
+                    placeholderTextColor={DT.color.textMuted}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    returnKeyType="go"
+                    onSubmitEditing={handleSignIn}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    style={styles.eyeBtn}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    activeOpacity={0.7}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={18} color={DT.color.textMuted} strokeWidth={1.8} />
+                    ) : (
+                      <Eye size={18} color={DT.color.textMuted} strokeWidth={1.8} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Remember Me Option */}
+              <View style={styles.optionsRow}>
+                <TouchableOpacity
+                  style={styles.checkboxRow}
+                  onPress={() => setRememberDevice(!rememberDevice)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.checkbox, rememberDevice && styles.checkboxChecked]}>
+                    {rememberDevice && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.checkboxLabel}>Remember this device</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Error Message */}
+              {error && (
+                <View style={styles.errorBox}>
+                  <AlertCircle size={16} color={DT.color.danger} strokeWidth={2} />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              )}
+
+              {/* Primary Sign In Button */}
+              <TouchableOpacity
+                style={[styles.signInBtn, loading && { opacity: 0.7 }]}
+                onPress={handleSignIn}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <View style={styles.btnContent}>
+                    <Text style={styles.signInBtnText}>Sign In</Text>
+                    <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                )}
               </TouchableOpacity>
-              <TouchableOpacity style={styles.altAuthBtn} activeOpacity={0.7}>
-                <Smartphone size={16} color={DT.color.primary} strokeWidth={2} />
-                <Text style={styles.altAuthBtnText}>Mobile OTP</Text>
-              </TouchableOpacity>
             </View>
           </View>
 
-
-
-          {/* ── Footer Badges ──────────────────── */}
-          <View style={styles.footerBadges}>
-            <View style={styles.badge}>
-              <ShieldCheck size={14} color={DT.color.textSecondary} strokeWidth={1.8} />
-              <Text style={styles.badgeText}>CBSE Affiliation #1030421</Text>
-            </View>
-            <View style={styles.badge}>
-              <Lock size={14} color={DT.color.textSecondary} strokeWidth={1.8} />
-              <Text style={styles.badgeText}>SSL 256-Bit Encrypted</Text>
-            </View>
+          {/* ── Footer ──────────────────────────── */}
+          <View style={styles.footer}>
+            <Text style={styles.footerHelp}>Need help signing in? Contact School Administration Desk</Text>
+            <Text style={styles.footerVersion}>Satya Setu System • Academic Session 2024–25</Text>
           </View>
-
-          <View style={styles.footerHelpdesk}>
-            <Headphones size={14} color={DT.color.primary} strokeWidth={1.8} />
-            <Text style={styles.footerLink}>IT Helpdesk & Registrar Office Desk</Text>
-          </View>
-
-          <Text style={styles.footerVersion}>
-            Satya Setu System v2.4.0 • Shree Satya Prakash School
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: DT.color.background,
   },
   scrollContent: {
-    paddingHorizontal: DT.spacing.lg,
-    paddingTop: DT.spacing.xl,
-    paddingBottom: DT.spacing.xxl,
-    maxWidth: 520,
+    paddingVertical: DT.spacing.xl,
     width: '100%',
-    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexGrow: 1,
   },
-
-  // Header / Emblem
-  headerSection: {
+  mainLayout: {
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'center',
+  },
+  mainLayoutTwoColumn: {
+    maxWidth: 880,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 48,
+  },
+  heroSection: {
     alignItems: 'center',
     marginBottom: DT.spacing.xl,
   },
+  heroSectionDesktop: {
+    flex: 1,
+    alignItems: 'flex-start',
+    marginBottom: 0,
+    paddingLeft: DT.spacing.md,
+  },
   logoContainer: {
-    position: 'relative',
-    marginBottom: DT.spacing.md,
+    marginBottom: DT.spacing.sm,
   },
   logoImage: {
-    width: 96,
-    height: 96,
+    width: 68,
+    height: 68,
   },
-  logoBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: DT.color.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: DT.color.surface,
-  },
-  brandTagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: DT.radius.full,
-    backgroundColor: DT.color.primaryLight,
-    marginBottom: 6,
-  },
-  brandTag: {
-    ...DT.font.labelSm,
-    color: DT.color.primary,
-    letterSpacing: 1.2,
+  logoImageLarge: {
+    width: 84,
+    height: 84,
   },
   brandTitle: {
-    ...DT.font.h1,
+    fontSize: 22,
+    fontWeight: '800',
     color: DT.color.textPrimary,
-    letterSpacing: 2,
+    letterSpacing: 1.5,
+  },
+  brandTitleLarge: {
+    fontSize: 28,
   },
   brandSubtitle: {
     ...DT.font.bodySm,
     color: DT.color.textSecondary,
     marginTop: 2,
   },
-
-
-
-  // Card
-  card: {
-    backgroundColor: DT.color.surface,
-    borderRadius: DT.radius.xl,
-    padding: DT.spacing.lg,
-    borderWidth: 1,
-    borderColor: DT.color.borderLight,
-    ...DT.shadow.md,
+  portalTag: {
+    ...DT.font.labelSm,
+    color: DT.color.primary,
+    backgroundColor: DT.color.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: DT.radius.full,
+    marginTop: 6,
+    fontWeight: '600',
+    fontSize: 11,
   },
-  cardHeader: {
+  institutionalMeta: {
+    marginTop: DT.spacing.lg,
+    gap: 10,
+  },
+  metaRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: DT.spacing.lg,
-    paddingBottom: DT.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: DT.color.borderLight,
+    gap: 8,
   },
-  cardTitle: {
-    ...DT.font.h3,
-    color: DT.color.textPrimary,
-  },
-  cardSubtitle: {
+  metaText: {
     ...DT.font.bodySm,
     color: DT.color.textSecondary,
-    marginTop: 2,
+    fontSize: 13,
   },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DT.color.primaryLight,
-    justifyContent: 'center',
+  card: {
+    width: '100%',
+    backgroundColor: DT.color.surface,
+    borderRadius: DT.radius.xl,
+    padding: DT.spacing.xl,
+    borderWidth: 1,
+    borderColor: DT.color.borderLight,
+    ...DT.shadow.sm,
+  },
+  cardDesktop: {
+    flex: 1,
+    maxWidth: 440,
+  },
+  formTitle: {
+    ...DT.font.h2,
+    color: DT.color.textPrimary,
+    marginBottom: 4,
+  },
+  formSubtitle: {
+    ...DT.font.bodySm,
+    color: DT.color.textSecondary,
+    marginBottom: DT.spacing.md,
+  },
+  demoFillContainer: {
+    backgroundColor: DT.color.surfaceDim,
+    padding: 10,
+    borderRadius: DT.radius.md,
+    borderWidth: 1,
+    borderColor: DT.color.borderLight,
+    marginBottom: DT.spacing.md,
+  },
+  demoFillLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: DT.color.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  demoFillRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  demoFillBtn: {
+    flex: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: DT.radius.sm,
+    backgroundColor: DT.color.surface,
+    borderWidth: 1,
+    borderColor: DT.color.border,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  // Field
+  demoFillBtnActive: {
+    backgroundColor: DT.color.primary,
+    borderColor: DT.color.primary,
+  },
+  demoFillBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: DT.color.textSecondary,
+  },
+  demoFillBtnTextActive: {
+    color: '#FFFFFF',
+  },
   fieldGroup: {
     marginBottom: DT.spacing.md,
   },
   fieldLabel: {
     ...DT.font.labelSm,
     color: DT.color.textPrimary,
+    fontWeight: '600',
     marginBottom: 6,
-  },
-  required: {
-    color: DT.color.danger,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: DT.color.surfaceDim,
+    borderRadius: DT.radius.md,
     borderWidth: 1,
     borderColor: DT.color.border,
-    borderRadius: DT.radius.md,
-    paddingHorizontal: DT.spacing.md,
+    paddingHorizontal: DT.spacing.sm,
     height: 48,
   },
-  inputIconContainer: {
-    marginRight: 10,
+  inputIcon: {
+    marginRight: 8,
   },
   input: {
     flex: 1,
@@ -404,18 +441,16 @@ const styles = StyleSheet.create({
   eyeBtn: {
     padding: 6,
   },
-
-  // Checkbox row
-  row: {
+  optionsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: DT.spacing.lg,
+    marginTop: 2,
   },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
   checkbox: {
     width: 18,
@@ -423,9 +458,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1.5,
     borderColor: DT.color.border,
-    backgroundColor: DT.color.surface,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 8,
+    backgroundColor: DT.color.surface,
   },
   checkboxChecked: {
     backgroundColor: DT.color.primary,
@@ -434,130 +470,57 @@ const styles = StyleSheet.create({
   checkboxLabel: {
     ...DT.font.bodySm,
     color: DT.color.textSecondary,
+    fontSize: 12,
   },
-  forgotText: {
-    ...DT.font.labelSm,
-    color: DT.color.primary,
-  },
-
-  // Error Box
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     backgroundColor: DT.color.dangerBg,
-    paddingHorizontal: DT.spacing.md,
-    paddingVertical: 10,
     borderRadius: DT.radius.md,
+    padding: DT.spacing.sm,
     marginBottom: DT.spacing.md,
+    gap: 8,
   },
   errorText: {
     ...DT.font.bodySm,
     color: DT.color.danger,
     flex: 1,
+    fontSize: 12,
   },
-
-  // CTA Button
   signInBtn: {
     backgroundColor: DT.color.primary,
-    height: 50,
     borderRadius: DT.radius.md,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
     ...DT.shadow.sm,
   },
-  btnContentRow: {
+  btnContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   signInBtnText: {
-    ...DT.font.labelLg,
     color: '#FFFFFF',
     fontWeight: '700',
+    fontSize: 15,
   },
-
-  // Divider
-  dividerRow: {
-    flexDirection: 'row',
+  footer: {
     alignItems: 'center',
-    marginVertical: DT.spacing.lg,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: DT.color.borderLight,
-  },
-  dividerText: {
-    ...DT.font.labelSm,
-    color: DT.color.textMuted,
-    paddingHorizontal: DT.spacing.sm,
-    letterSpacing: 0.8,
-  },
-
-  // Alt auth
-  altAuthRow: {
-    flexDirection: 'row',
-    gap: DT.spacing.sm,
-  },
-  altAuthBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: DT.radius.md,
-    borderWidth: 1,
-    borderColor: DT.color.border,
-    backgroundColor: DT.color.surface,
-  },
-  altAuthBtnText: {
-    ...DT.font.labelSm,
-    color: DT.color.textPrimary,
-  },
-
-
-
-  // Footer Badges
-  footerBadges: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: DT.spacing.md,
     marginTop: DT.spacing.xl,
-    flexWrap: 'wrap',
+    paddingHorizontal: DT.spacing.md,
   },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: DT.radius.sm,
-    backgroundColor: DT.color.surfaceDim,
-  },
-  badgeText: {
-    ...DT.font.labelSm,
-    color: DT.color.textSecondary,
-    fontSize: 11,
-  },
-  footerHelpdesk: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: DT.spacing.md,
-  },
-  footerLink: {
+  footerHelp: {
     ...DT.font.bodySm,
-    color: DT.color.primary,
-    fontWeight: '600',
+    color: DT.color.textMuted,
+    textAlign: 'center',
+    fontSize: 12,
   },
   footerVersion: {
     ...DT.font.bodySm,
     color: DT.color.textMuted,
-    textAlign: 'center',
-    marginTop: DT.spacing.xs,
+    marginTop: 4,
     fontSize: 11,
+    textAlign: 'center',
   },
 });
